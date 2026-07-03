@@ -90,7 +90,8 @@ CREATE POLICY "Students can view own record" ON public.students
 CREATE TABLE IF NOT EXISTS public.weight_configs (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     class_id UUID NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
-    config_json JSONB NOT NULL DEFAULT '{}'::jsonb
+    config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    CONSTRAINT uk_weight_configs_class_id UNIQUE(class_id)
 );
 
 COMMENT ON TABLE public.weight_configs IS '权重配置表 - JSONB存储灵活指标';
