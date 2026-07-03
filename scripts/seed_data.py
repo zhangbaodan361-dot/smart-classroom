@@ -32,20 +32,47 @@ fake = Faker('zh_CN')
 
 def create_teacher(username: str = 'teacher_demo') -> dict:
     try:
-        teacher_id = str(uuid.uuid4())
+        email = f'{username}@demo.com'
+        password = 'Password123!'
+        
+        existing_users = supabase.auth.admin.list_users()
+        existing_user = next((u for u in existing_users if u.email == email), None)
+        
+        if existing_user:
+            logger.info(f"教师用户已存在: {existing_user.id}")
+            teacher_id = existing_user.id
+        else:
+            response = supabase.auth.admin.create_user({
+                'email': email,
+                'password': password,
+                'email_confirm': True
+            })
+            if response.user:
+                logger.info(f"教师用户创建成功: {response.user.id}")
+                teacher_id = response.user.id
+            else:
+                logger.error("教师用户创建失败")
+                return None
+        
+        existing_profile = supabase.table('profiles').select('id').eq('id', teacher_id).execute()
+        if existing_profile.data:
+            logger.info(f"教师资料已存在: {teacher_id}")
+            return {'id': teacher_id, 'username': username}
+        
         profile_response = supabase.table('profiles').insert({
             'id': teacher_id,
             'username': username,
             'role': 'teacher'
         }).execute()
+        
         if profile_response.data:
-            logger.info(f"教师资料创建成功: {teacher_id}")
+            logger.info("教师资料创建成功")
             return {'id': teacher_id, 'username': username}
         else:
             logger.error("教师资料创建失败")
             return None
     except Exception as e:
-        logger.error(f"创建教师用户失败: {str(e)}")
+        logger.error(f"创建教师用户失败: {str(e)}", exc_info=True)
         raise
 
 def create_class(teacher_id: str) -> dict:
@@ -63,7 +90,7 @@ def create_class(teacher_id: str) -> dict:
             logger.error("班级创建失败")
             return None
     except Exception as e:
-        logger.error(f"创建班级失败: {str(e)}")
+        logger.error(f"创建班级失败: {str(e)}", exc_info=True)
         raise
 
 def create_students(class_id: str, count: int = 20) -> list:
@@ -85,7 +112,7 @@ def create_students(class_id: str, count: int = 20) -> list:
             else:
                 logger.warning(f"学生 {student_data['name']} 创建失败")
         except Exception as e:
-            logger.error(f"创建学生失败 (学号: {student_data.get('student_no')}): {str(e)}")
+            logger.error(f"创建学生失败 (学号: {student_data.get('student_no')}): {str(e)}", exc_info=True)
             continue
     logger.info(f"共创建 {len(students)} 名学生")
     return students
@@ -111,7 +138,7 @@ def create_interactions(class_id: str, student_ids: list, count: int = 5) -> lis
             else:
                 logger.warning(f"互动记录创建失败")
         except Exception as e:
-            logger.error(f"创建互动记录失败: {str(e)}")
+            logger.error(f"创建互动记录失败: {str(e)}", exc_info=True)
             continue
     logger.info(f"共创建 {len(interactions)} 条互动记录")
     return interactions
@@ -132,7 +159,7 @@ def verify_data(class_id: str, student_ids: list):
         else:
             logger.warning("数据验证未完全通过，请检查")
     except Exception as e:
-        logger.error(f"数据验证失败: {str(e)}")
+        logger.error(f"数据验证失败: {str(e)}", exc_info=True)
         raise
 
 def main():
