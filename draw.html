@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慧点 - 随机抽取</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #0b1a2e;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: #112b45;
+            border-radius: 24px;
+            padding: 50px 40px;
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            border: 1px solid #1e3a5f;
+        }
+        h1 { color: #7aa9e6; font-size: 22px; font-weight: 400; letter-spacing: 6px; margin-bottom: 10px; }
+        .subtitle { color: #4a7aaa; font-size: 14px; margin-bottom: 30px; }
+        .display-area {
+            background: #06203a;
+            border-radius: 16px;
+            padding: 40px 20px;
+            margin-bottom: 30px;
+            min-height: 160px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #1a3f62;
+            position: relative;
+        }
+        #currentName {
+            font-size: 82px;
+            font-weight: 700;
+            color: #ffffff;
+            transition: color 0.3s;
+            letter-spacing: 4px;
+            line-height: 1.2;
+            word-break: break-word;
+        }
+        #currentName.rolling { color: #fbbf24; }
+        #currentName.highlight { color: #34d399; text-shadow: 0 0 40px rgba(52, 211, 153, 0.3); }
+        #currentId { font-size: 20px; color: #6b8fc4; margin-top: 8px; min-height: 30px; }
+        .btn-draw {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: none;
+            color: #1a1a2e;
+            padding: 16px 50px;
+            font-size: 22px;
+            font-weight: 700;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: 0.3s;
+            letter-spacing: 2px;
+            box-shadow: 0 8px 30px rgba(245, 158, 11, 0.25);
+        }
+        .btn-draw:hover { transform: scale(1.04); box-shadow: 0 12px 40px rgba(245, 158, 11, 0.4); }
+        .btn-draw:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .status-buttons {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+        .status-buttons button {
+            padding: 10px 30px;
+            border: none;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        .status-buttons button.active { opacity: 1; pointer-events: auto; }
+        .status-buttons button.active:hover { transform: scale(1.05); }
+        .btn-answered { background: #34d399; color: #064e3b; }
+        .btn-absent { background: #f87171; color: #7f1d1d; }
+        .btn-late { background: #fbbf24; color: #78350f; }
+        .nav-link {
+            display: inline-block;
+            margin-top: 25px;
+            color: #4a7aaa;
+            text-decoration: none;
+            font-size: 14px;
+            border-bottom: 1px dashed #1a3f62;
+            padding-bottom: 4px;
+            transition: 0.2s;
+        }
+        .nav-link:hover { color: #7aa9e6; border-bottom-color: #7aa9e6; }
+        .stats-info { color: #4a7aaa; font-size: 14px; margin-bottom: 16px; }
+        .result-log {
+            margin-top: 20px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            min-height: 20px;
+            background: #06203a;
+            border: 1px solid #1a3f62;
+            color: #7aa9e6;
+        }
+        @media (max-width: 600px) {
+            .container { padding: 30px 20px; }
+            #currentName { font-size: 48px; }
+            .btn-draw { padding: 14px 30px; font-size: 18px; }
+            .status-buttons button { padding: 8px 18px; font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎯 慧 点</h1>
+    <div class="subtitle">智慧课堂 · 权重随机抽取</div>
+
+    <div class="display-area">
+        <div>
+            <div id="currentName">准备就绪</div>
+            <div id="currentId"></div>
+        </div>
+    </div>
+
+    <div class="stats-info" id="statsInfo">共 0 名学生参与</div>
+
+    <button class="btn-draw" id="drawBtn" onclick="startDraw()">🎲 开始抽取</button>
+
+    <div class="status-buttons">
+        <button class="btn-answered" id="btnAnswered" onclick="markStatus('已答')">✅ 已答</button>
+        <button class="btn-absent" id="btnAbsent" onclick="markStatus('缺勤')">❌ 缺勤</button>
+        <button class="btn-late" id="btnLate" onclick="markStatus('迟到')">⏰ 迟到</button>
+    </div>
+
+    <div class="result-log" id="resultLog">等待抽取...</div>
+
+    <a href="index.html" class="nav-link">← 返回学生管理</a>
+    <a href="history.html" class="nav-link" style="margin-left:20px;">📜 查看历史</a>
+</div>
+
+<script>
+    var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+
+    if (typeof supabase === 'undefined') {
+        document.getElementById('resultLog').textContent = '❌ Supabase 库加载失败';
+    } else {
+        var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    var students = [];
+    var currentStudent = null;
+    var isDrawing = false;
+    var timer = null;
+
+    var displayName = document.getElementById('currentName');
+    var displayId = document.getElementById('currentId');
+    var drawBtn = document.getElementById('drawBtn');
+    var statsInfo = document.getElementById('statsInfo');
+    var resultLog = document.getElementById('resultLog');
+
+    async function loadStudents() {
+        try {
+            var { data, error } = await supabaseClient
+                .from('students')
+                .select('*');
+            if (error) throw error;
+            students = data || [];
+            statsInfo.textContent = '共 ' + students.length + ' 名学生参与';
+            return students;
+        } catch (err) {
+            resultLog.textContent = '❌ 加载失败';
+            return [];
+        }
+    }
+
+    function weightedRandom() {
+        if (!students || students.length === 0) return null;
+        var pool = students.filter(function(s) { return (s.weight || 0) > 0; });
+        if (pool.length === 0) return null;
+        var totalWeight = 0;
+        for (var i = 0; i < pool.length; i++) totalWeight += (pool[i].weight || 1.0);
+        var rand = Math.random() * totalWeight;
+        for (var j = 0; j < pool.length; j++) {
+            rand -= (pool[j].weight || 1.0);
+            if (rand <= 0) return pool[j];
+        }
+        return pool[pool.length - 1];
+    }
+
+    async function startDraw() {
+        if (isDrawing) return;
+        await loadStudents();
+        if (!students || students.length === 0) {
+            resultLog.textContent = '⚠️ 暂无学生';
+            return;
+        }
+        var hasWeight = students.some(function(s) { return (s.weight || 0) > 0; });
+        if (!hasWeight) {
+            resultLog.textContent = '⚠️ 所有学生权重为0';
+            return;
+        }
+        isDrawing = true;
+        drawBtn.disabled = true;
+        drawBtn.textContent = '🎲 抽取中...';
+        document.querySelectorAll('.status-buttons button').forEach(function(b) { b.classList.remove('active'); });
+        displayName.className = 'rolling';
+        var count = 0;
+        var maxCount = 25 + Math.floor(Math.random() * 15);
+        timer = setInterval(function() {
+            var randomStudent = students[Math.floor(Math.random() * students.length)];
+            displayName.textContent = randomStudent.name || '未知';
+            displayId.textContent = randomStudent.student_no || '';
+            count++;
+            if (count >= maxCount) {
+                clearInterval(timer);
+                finishDraw();
+            }
+        }, 80);
+    }
+
+    async function finishDraw() {
+        var chosen = weightedRandom();
+        if (!chosen) {
+            displayName.textContent = '抽取失败';
+            displayId.textContent = '';
+            resultLog.textContent = '⚠️ 抽取失败';
+            isDrawing = false;
+            drawBtn.disabled = false;
+            drawBtn.textContent = '🎲 开始抽取';
+            return;
+        }
+        currentStudent = chosen;
+        displayName.textContent = chosen.name || '未知';
+        displayName.className = 'highlight';
+        displayId.textContent = chosen.student_no || '';
+        resultLog.textContent = '🎯 抽中：' + chosen.name;
+        document.querySelectorAll('.status-buttons button').forEach(function(b) { b.classList.add('active'); });
+        isDrawing = false;
+        drawBtn.disabled = false;
+        drawBtn.textContent = '🎲 再抽一次';
+    }
+
+    async function markStatus(status) {
+        if (!currentStudent) {
+            resultLog.textContent = '⚠️ 请先抽取学生';
+            return;
+        }
+
+        var name = currentStudent.name || '未知';
+        var newWeight = Math.max(0.3, (currentStudent.weight || 1.0) - 0.1);
+
+        try {
+            await supabaseClient
+                .from('students')
+                .update({ weight: newWeight })
+                .eq('id', currentStudent.id);
+
+            await supabaseClient
+                .from('interactions')
+                .insert([{
+                    student_id: currentStudent.id,
+                    class_id: 'a23aa763-e49f-4ce8-afba-dfc19ee98858',
+                    type: 'discuss',
+                    note: status,
+                    student_name: name,
+                    student_no: currentStudent.student_no
+                }]);
+
+            currentStudent.weight = newWeight;
+            resultLog.textContent = '📝 ' + name + ' 已记录';
+
+        } catch (err) {
+            resultLog.textContent = '⚠️ 操作失败: ' + err.message;
+        }
+
+        document.querySelectorAll('.status-buttons button').forEach(function(btn) {
+            btn.classList.remove('active');
+        });
+        await loadStudents();
+    }
+
+    window.onload = function() {
+        loadStudents();
+        displayName.textContent = '准备就绪';
+        displayId.textContent = '';
+    };
+</script>
+</body>
+</html>

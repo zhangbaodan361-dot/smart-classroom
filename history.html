@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>慧点 - 历史记录</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", sans-serif; background: #f0f4f8; padding: 30px; }
+        .container { max-width: 1100px; margin: 0 auto; background: white; padding: 30px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h1 { color: #1a3a5c; border-left: 5px solid #2b7be4; padding-left: 16px; margin-bottom: 25px; font-size: 28px; }
+        .filter-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .filter-bar input, .filter-bar select { padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 14px; outline: none; }
+        .filter-bar input:focus, .filter-bar select:focus { border-color: #2b7be4; box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15); }
+        .btn { padding: 8px 20px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .btn-outline { background: transparent; color: #2b7be4; border: 1.5px solid #2b7be4; }
+        .btn-outline:hover { background: #ebf4ff; }
+        table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+        th { background: #f7fafc; text-align: left; padding: 12px 14px; font-weight: 600; color: #2d3748; border-bottom: 2px solid #e2e8f0; }
+        td { padding: 12px 14px; border-bottom: 1px solid #edf2f7; }
+        .badge { padding: 2px 12px; border-radius: 30px; font-size: 13px; font-weight: 600; }
+        .badge-answered { background: #c6f6d5; color: #22543d; }
+        .badge-absent { background: #fed7d7; color: #9b2c2c; }
+        .badge-late { background: #fefcbf; color: #744210; }
+        .stats { color: #4a5568; font-size: 14px; margin: 10px 0 16px 0; }
+        .nav-link { display: inline-block; margin-top: 20px; color: #2b7be4; text-decoration: none; font-weight: 600; }
+        .nav-link:hover { text-decoration: underline; }
+        .empty-row td { text-align: center; color: #a0aec0; padding: 30px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📜 慧点 · 历史记录</h1>
+
+    <div class="filter-bar">
+        <input type="date" id="filterDate">
+        <select id="filterStatus">
+            <option value="">全部状态</option>
+            <option value="已答">已答</option>
+            <option value="缺勤">缺勤</option>
+            <option value="迟到">迟到</option>
+        </select>
+        <button class="btn btn-outline" id="filterBtn">🔍 筛选</button>
+        <button class="btn btn-outline" id="resetBtn">🔄 重置</button>
+    </div>
+
+    <div class="stats" id="statsInfo">加载中...</div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>序号</th>
+                <th>学号</th>
+                <th>学生姓名</th>
+                <th>状态</th>
+            </tr>
+        </thead>
+        <tbody id="historyTableBody">
+            <tr class="empty-row"><td colspan="4">暂无记录</td></tr>
+        </tbody>
+    </table>
+
+    <a href="index.html" class="nav-link">← 返回学生管理</a>
+    <a href="draw.html" class="nav-link" style="margin-left:20px;">🎯 去抽取 →</a>
+</div>
+
+<script>
+    var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+
+    if (typeof supabase === 'undefined') {
+        document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">❌ 加载失败</td></tr>';
+    } else {
+        var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        loadHistory();
+    }
+
+    var tbody = document.getElementById('historyTableBody');
+    var statsInfo = document.getElementById('statsInfo');
+
+    async function loadHistory() {
+        var date = document.getElementById('filterDate').value;
+        var status = document.getElementById('filterStatus').value;
+
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
+
+        try {
+            var query = supabaseClient.from('interactions').select('*');
+
+            if (date) {
+                query = query.gte('id', date + 'T00:00:00').lt('id', date + 'T23:59:59');
+            }
+            if (status) {
+                query = query.eq('note', status);
+            }
+
+            var { data, error } = await query.order('id', { ascending: false });
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无记录</td></tr>';
+                statsInfo.textContent = '共 0 条记录';
+                return;
+            }
+
+            var html = '';
+            data.forEach(function(r, i) {
+                var badgeClass = '';
+                if (r.note === '已答') badgeClass = 'badge-answered';
+                else if (r.note === '缺勤') badgeClass = 'badge-absent';
+                else if (r.note === '迟到') badgeClass = 'badge-late';
+
+                var studentName = r.student_name || r.student_id || '未知';
+                var studentNo = r.student_no || '-';
+
+                html += '<tr>' +
+                    '<td>' + (i + 1) + '</td>' +
+                    '<td>' + studentNo + '</td>' +
+                    '<td>' + studentName + '</td>' +
+                    '<td><span class="badge ' + badgeClass + '">' + (r.note || '未标记') + '</span></td>' +
+                '</tr>';
+            });
+            tbody.innerHTML = html;
+            statsInfo.textContent = '共 ' + data.length + ' 条记录';
+
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败</td></tr>';
+        }
+    }
+
+    document.getElementById('filterBtn').addEventListener('click', loadHistory);
+    document.getElementById('resetBtn').addEventListener('click', function() {
+        document.getElementById('filterDate').value = '';
+        document.getElementById('filterStatus').value = '';
+        loadHistory();
+    });
+
+    window.onload = function() {
+        loadHistory();
+    };
+</script>
+</body>
+</html>

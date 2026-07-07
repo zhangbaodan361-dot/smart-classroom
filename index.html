@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慧点 - 学生管理</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f0f4f8;
+            padding: 30px;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+        h1 {
+            color: #1a3a5c;
+            border-left: 5px solid #2b7be4;
+            padding-left: 16px;
+            margin-bottom: 25px;
+            font-size: 28px;
+        }
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar input {
+            padding: 8px 14px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        .toolbar input:focus {
+            border-color: #2b7be4;
+            box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15);
+        }
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn-primary {
+            background: #2b7be4;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #1a5fb4;
+        }
+        .btn-danger {
+            background: #e53e3e;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c53030;
+        }
+        .btn-success {
+            background: #38a169;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #2f855a;
+        }
+        .btn-outline {
+            background: transparent;
+            color: #2b7be4;
+            border: 1.5px solid #2b7be4;
+        }
+        .btn-outline:hover {
+            background: #ebf4ff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 18px 0;
+        }
+        th {
+            background: #f7fafc;
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+            color: #2d3748;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #edf2f7;
+        }
+        .badge {
+            background: #ebf4ff;
+            color: #2b7be4;
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .import-area {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 12px;
+            border: 1px dashed #cbd5e0;
+        }
+        .import-area textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: "Consolas", monospace;
+            resize: vertical;
+        }
+        .import-area .btn {
+            margin-top: 10px;
+        }
+        .status-msg {
+            padding: 10px 16px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        .status-msg.success {
+            display: block;
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #c6f6d5;
+        }
+        .status-msg.error {
+            display: block;
+            background: #fff5f5;
+            color: #9b2c2c;
+            border: 1px solid #fed7d7;
+        }
+        .stats {
+            color: #4a5568;
+            font-size: 14px;
+            margin: 10px 0 16px 0;
+        }
+        .nav-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2b7be4;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .nav-link:hover {
+            text-decoration: underline;
+        }
+        .empty-row td {
+            text-align: center;
+            color: #a0aec0;
+            padding: 30px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📚 慧点 · 学生管理</h1>
+
+        <div id="statusMsg" class="status-msg"></div>
+
+        <div class="toolbar">
+            <input type="text" id="inputStudentId" placeholder="学号（如 001）">
+            <input type="text" id="inputName" placeholder="姓名（如 张伟）">
+            <button class="btn btn-primary" id="addBtn">➕ 添加</button>
+            <button class="btn btn-outline" id="refreshBtn">🔄 刷新</button>
+            <button class="btn btn-danger" id="clearBtn">🗑️ 清空全部</button>
+        </div>
+
+        <div class="stats" id="statsInfo">加载中...</div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:60px;">序号</th>
+                    <th style="width:120px;">学号</th>
+                    <th>姓名</th>
+                    <th style="width:140px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="studentTableBody">
+                <tr class="empty-row"><td colspan="4">暂无学生，请添加</td></tr>
+            </tbody>
+        </table>
+
+        <div class="import-area">
+            <strong>📥 批量导入</strong>
+            <p style="color:#718096;font-size:13px;margin:4px 0 8px 0;">每行一个学生，格式：学号 姓名（用空格分开）</p >
+            <textarea id="batchInput" placeholder="001 张伟&#10;002 李静&#10;003 王明"></textarea>
+            <button class="btn btn-success" id="batchBtn">⬆️ 批量导入</button>
+        </div>
+
+        <a href=" " class="nav-link">🎯 去抽取 →</a >
+    </div>
+
+    <script>
+        // ========== Supabase 配置 ==========
+        var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+        var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+
+        if (typeof supabase === 'undefined') {
+            document.getElementById('studentTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">❌ Supabase 库加载失败</td></tr>';
+        } else {
+            var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            loadStudents();
+        }
+
+        // ========== DOM元素 ==========
+        var tbody = document.getElementById('studentTableBody');
+        var statsInfo = document.getElementById('statsInfo');
+        var statusMsg = document.getElementById('statusMsg');
+
+        // ========== 显示状态消息 ==========
+        function showMsg(text, type) {
+            statusMsg.textContent = text;
+            statusMsg.className = 'status-msg ' + type;
+            setTimeout(function() {
+                statusMsg.className = 'status-msg';
+            }, 4000);
+        }
+
+        // ========== 加载学生列表 ==========
+        async function loadStudents() {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
+
+            try {
+                var { data, error } = await supabaseClient.from('students').select('*');
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无学生，请添加</td></tr>';
+                    statsInfo.textContent = '共 0 名学生';
+                    return;
+                }
+
+                var html = '';
+                data.forEach(function(s, i) {
+                    html += '<tr>' +
+                        '<td>' + (i + 1) + '</td>' +
+                        '<td><strong>' + (s.student_no || s.id || '-') + '</strong></td>' +
+                        '<td>' + (s.name || '未命名') + '</td>' +
+                        '<td><button class="btn btn-danger" style="padding:4px 14px;font-size:13px;" data-id="' + s.id + '">删除</button></td>' +
+                    '</tr>';
+                });
+                tbody.innerHTML = html;
+                statsInfo.textContent = '共 ' + data.length + ' 名学生';
+
+                // 给所有删除按钮绑定事件
+                var deleteBtns = document.querySelectorAll('#studentTableBody .btn-danger');
+                deleteBtns.forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        deleteStudent(this.dataset.id);
+                    });
+                });
+
+            } catch (err) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败</td></tr>';
+                showMsg('加载失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 添加学生 ==========
+        async function addStudent() {
+            var studentId = document.getElementById('inputStudentId').value.trim();
+            var name = document.getElementById('inputName').value.trim();
+
+            if (!studentId || !name) {
+                showMsg('请完整填写学号和姓名！', 'error');
+                return;
+            }
+
+            try {
+                var { error } = await supabaseClient.from('students').insert([{
+                    student_no: studentId,
+                    name: name
+                }]);
+                if (error) throw error;
+
+                document.getElementById('inputStudentId').value = '';
+                document.getElementById('inputName').value = '';
+                showMsg('✅ 成功添加学生：' + name, 'success');
+                loadStudents();
+
+            } catch (err) {
+                showMsg('添加失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 删除学生 ==========
+        async function deleteStudent(id) {
+            if (!confirm('确定要删除该学生吗？')) return;
+
+            try {
+                var { error } = await supabaseClient.from('students').delete().eq('id', id);
+                if (error) throw error;
+                showMsg('✅ 已删除该学生', 'success');
+                loadStudents();
+
+            } catch (err) {
+                showMsg('删除失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 批量导入 ==========
+        async function batchImport() {
+            var text = document.getElementById('batchInput').value;
+            if (!text.trim()) {
+                showMsg('请先输入学生数据！', 'error');
+                return;
+            }
+
+            var lines = text.split('\n').filter(function(line) { return line.trim() !== ''; });
+            var students = [];
+            var errorCount = 0;
+
+            for (var i = 0; i < lines.length; i++) {
+                var parts = lines[i].trim().split(/\s+/);
+                if (parts.length >= 2) {
+                    students.push({ student_no: parts[0], name: parts.slice(1).join(' ') });
+                } else {
+                    errorCount++;
+                }
+            }
+
+            if (students.length === 0) {
+                showMsg('未识别到有效数据，请确保每行格式为：学号 姓名', 'error');
+                return;
+            }
+
+            try {
+                var { error } = await supabaseClient.from('students').insert(students);
+                if (error) throw error;
+
+                document.getElementById('batchInput').value = '';
+                showMsg('✅ 成功导入 ' + students.length + ' 名学生' + (errorCount > 0 ? '，' + errorCount + ' 行格式有误已跳过' : ''), 'success');
+                loadStudents();
+
+            } catch (err) {
+                showMsg('批量导入失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 清空全部 ==========
+        async function clearAllStudents() {
+            if (!confirm('⚠️ 确定要删除所有学生吗？此操作不可恢复！')) return;
+
+            try {
+                var { data, error: fetchError } = await supabaseClient.from('students').select('id');
+                if (fetchError) throw fetchError;
+
+                if (data && data.length > 0) {
+                    var ids = data.map(function(s) { return s.id; });
+                    var { error } = await supabaseClient.from('students').delete().in('id', ids);
+                    if (error) throw error;
+                }
+
+                showMsg('已清空所有学生', 'success');
+                loadStudents();
+
+            } catch (err) {
+                showMsg('清空失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 绑定按钮事件 ==========
+        document.getElementById('addBtn').addEventListener('click', addStudent);
+        document.getElementById('refreshBtn').addEventListener('click', loadStudents);
+        document.getElementById('clearBtn').addEventListener('click', clearAllStudents);
+        document.getElementById('batchBtn').addEventListener('click', batchImport);
+
+        document.getElementById('inputName').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') addStudent();
+        });
+        document.getElementById('inputStudentId').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') addStudent();
+        });
+    </script>
+</body>
+</html>
