@@ -51,13 +51,15 @@
         <thead>
             <tr>
                 <th>序号</th>
+                <th>轮次</th>
                 <th>学号</th>
                 <th>学生姓名</th>
                 <th>状态</th>
+                <th>时间</th>
             </tr>
         </thead>
         <tbody id="historyTableBody">
-            <tr class="empty-row"><td colspan="4">暂无记录</td></tr>
+            <tr class="empty-row"><td colspan="6">暂无记录</td></tr>
         </tbody>
     </table>
 
@@ -68,39 +70,40 @@
 <script>
     var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
     var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+    var CLASS_ID = 'a23aa763-e49f-4ce8-afba-dfc19ee98858';
+
+    var tbody = document.getElementById('historyTableBody');
+    var statsInfo = document.getElementById('statsInfo');
 
     if (typeof supabase === 'undefined') {
-        document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">❌ 加载失败</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;">❌ 加载失败</td></tr>';
     } else {
         var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         loadHistory();
     }
 
-    var tbody = document.getElementById('historyTableBody');
-    var statsInfo = document.getElementById('statsInfo');
-
     async function loadHistory() {
         var date = document.getElementById('filterDate').value;
         var status = document.getElementById('filterStatus').value;
 
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
 
         try {
-            var query = supabaseClient.from('interactions').select('*');
+            var query = supabaseClient.from('draw_record').select('*, students(name, student_no)').eq('class_id', CLASS_ID);
 
             if (date) {
-                query = query.gte('id', date + 'T00:00:00').lt('id', date + 'T23:59:59');
+                query = query.gte('create_at', date + 'T00:00:00').lt('create_at', date + 'T23:59:59');
             }
             if (status) {
                 query = query.eq('note', status);
             }
 
-            var { data, error } = await query.order('id', { ascending: false });
+            var { data, error } = await query.order('create_at', { ascending: false });
 
             if (error) throw error;
 
             if (!data || data.length === 0) {
-                tbody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无记录</td></tr>';
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无记录</td></tr>';
                 statsInfo.textContent = '共 0 条记录';
                 return;
             }
@@ -112,21 +115,24 @@
                 else if (r.note === '缺勤') badgeClass = 'badge-absent';
                 else if (r.note === '迟到') badgeClass = 'badge-late';
 
-                var studentName = r.student_name || r.student_id || '未知';
-                var studentNo = r.student_no || '-';
+                var studentName = (r.students && r.students.name) || r.student_id || '未知';
+                var studentNo = (r.students && r.students.student_no) || '-';
+                var time = r.create_at ? new Date(r.create_at).toLocaleString('zh-CN') : '';
 
                 html += '<tr>' +
                     '<td>' + (i + 1) + '</td>' +
+                    '<td>' + (r.round || '-') + '</td>' +
                     '<td>' + studentNo + '</td>' +
                     '<td>' + studentName + '</td>' +
                     '<td><span class="badge ' + badgeClass + '">' + (r.note || '未标记') + '</span></td>' +
+                    '<td>' + time + '</td>' +
                 '</tr>';
             });
             tbody.innerHTML = html;
             statsInfo.textContent = '共 ' + data.length + ' 条记录';
 
         } catch (err) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败: ' + err.message + '</td></tr>';
         }
     }
 

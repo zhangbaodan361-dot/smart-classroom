@@ -185,6 +185,7 @@
             <button class="btn btn-primary" id="addBtn">➕ 添加</button>
             <button class="btn btn-outline" id="refreshBtn">🔄 刷新</button>
             <button class="btn btn-danger" id="clearBtn">🗑️ 清空全部</button>
+            <button class="btn btn-success" id="calcWeightBtn">📊 计算权重</button>
         </div>
 
         <div class="stats" id="statsInfo">加载中...</div>
@@ -195,11 +196,12 @@
                     <th style="width:60px;">序号</th>
                     <th style="width:120px;">学号</th>
                     <th>姓名</th>
+                    <th style="width:100px;">权重</th>
                     <th style="width:140px;">操作</th>
                 </tr>
             </thead>
             <tbody id="studentTableBody">
-                <tr class="empty-row"><td colspan="4">暂无学生，请添加</td></tr>
+                <tr class="empty-row"><td colspan="5">暂无学生，请添加</td></tr>
             </tbody>
         </table>
 
@@ -210,25 +212,28 @@
             <button class="btn btn-success" id="batchBtn">⬆️ 批量导入</button>
         </div>
 
-        <a href=" " class="nav-link">🎯 去抽取 →</a >
+        <a href="draw.html" class="nav-link">🎯 去抽取 →</a >
+        <a href="group.html" class="nav-link" style="margin-left:20px;">👥 智能分组 →</a>
+        <a href="feedback.html" class="nav-link" style="margin-left:20px;">💬 课堂反馈 →</a>
     </div>
 
     <script>
         // ========== Supabase 配置 ==========
         var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
         var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
-
-        if (typeof supabase === 'undefined') {
-            document.getElementById('studentTableBody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">❌ Supabase 库加载失败</td></tr>';
-        } else {
-            var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            loadStudents();
-        }
+        var CLASS_ID = 'a23aa763-e49f-4ce8-afba-dfc19ee98858';
 
         // ========== DOM元素 ==========
         var tbody = document.getElementById('studentTableBody');
         var statsInfo = document.getElementById('statsInfo');
         var statusMsg = document.getElementById('statusMsg');
+
+        if (typeof supabase === 'undefined') {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:30px;">❌ Supabase 库加载失败</td></tr>';
+        } else {
+            var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            loadStudents();
+        }
 
         // ========== 显示状态消息 ==========
         function showMsg(text, type) {
@@ -241,14 +246,14 @@
 
         // ========== 加载学生列表 ==========
         async function loadStudents() {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:30px;">⏳ 加载中...</td></tr>';
 
             try {
                 var { data, error } = await supabaseClient.from('students').select('*');
                 if (error) throw error;
 
                 if (!data || data.length === 0) {
-                    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无学生，请添加</td></tr>';
+                    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">暂无学生，请添加</td></tr>';
                     statsInfo.textContent = '共 0 名学生';
                     return;
                 }
@@ -259,13 +264,13 @@
                         '<td>' + (i + 1) + '</td>' +
                         '<td><strong>' + (s.student_no || s.id || '-') + '</strong></td>' +
                         '<td>' + (s.name || '未命名') + '</td>' +
+                        '<td><input type="number" step="0.1" min="0" max="10" value="' + (s.current_weight || 1.0) + '" style="width:80px;padding:4px 8px;border:1px solid #d0d7de;border-radius:6px;font-size:13px;" onchange="editWeight(\'' + s.id + '\', this.value)" /></td>' +
                         '<td><button class="btn btn-danger" style="padding:4px 14px;font-size:13px;" data-id="' + s.id + '">删除</button></td>' +
                     '</tr>';
                 });
                 tbody.innerHTML = html;
                 statsInfo.textContent = '共 ' + data.length + ' 名学生';
 
-                // 给所有删除按钮绑定事件
                 var deleteBtns = document.querySelectorAll('#studentTableBody .btn-danger');
                 deleteBtns.forEach(function(btn) {
                     btn.addEventListener('click', function() {
@@ -274,8 +279,47 @@
                 });
 
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:30px;color:#e53e3e;">❌ 加载失败</td></tr>';
                 showMsg('加载失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 计算权重（调用后端接口） ==========
+        async function calcWeight() {
+            try {
+                showMsg('📊 正在计算权重...', 'success');
+                var { data, error } = await supabaseClient.functions.invoke('calc-weight', {
+                    body: { class_id: CLASS_ID }
+                });
+                if (error) throw error;
+                if (data.code === 0) {
+                    showMsg('✅ 权重计算完成，共更新 ' + data.update_count + ' 名学生', 'success');
+                    loadStudents();
+                } else {
+                    showMsg('❌ 计算失败: ' + (data.msg || '未知错误'), 'error');
+                }
+            } catch (err) {
+                showMsg('❌ 计算失败: ' + err.message, 'error');
+            }
+        }
+
+        // ========== 编辑单个学生权重 ==========
+        async function editWeight(studentId, newWeight) {
+            var weight = parseFloat(newWeight);
+            if (isNaN(weight)) return;
+            try {
+                var { data, error } = await supabaseClient.functions.invoke('edit-student-weight', {
+                    method: 'PATCH',
+                    body: { student_id: studentId, new_weight: weight }
+                });
+                if (error) throw error;
+                if (data.code === 0) {
+                    showMsg('✅ 权重已更新', 'success');
+                } else {
+                    showMsg('❌ 更新失败: ' + (data.msg || '未知错误'), 'error');
+                }
+            } catch (err) {
+                showMsg('❌ 更新失败: ' + err.message, 'error');
             }
         }
 
@@ -292,7 +336,9 @@
             try {
                 var { error } = await supabaseClient.from('students').insert([{
                     student_no: studentId,
-                    name: name
+                    name: name,
+                    class_id: 'a23aa763-e49f-4ce8-afba-dfc19ee98858',
+                    current_weight: 1.0
                 }]);
                 if (error) throw error;
 
@@ -336,7 +382,7 @@
             for (var i = 0; i < lines.length; i++) {
                 var parts = lines[i].trim().split(/\s+/);
                 if (parts.length >= 2) {
-                    students.push({ student_no: parts[0], name: parts.slice(1).join(' ') });
+                    students.push({ student_no: parts[0], name: parts.slice(1).join(' '), class_id: 'a23aa763-e49f-4ce8-afba-dfc19ee98858', current_weight: 1.0 });
                 } else {
                     errorCount++;
                 }
@@ -387,6 +433,7 @@
         document.getElementById('refreshBtn').addEventListener('click', loadStudents);
         document.getElementById('clearBtn').addEventListener('click', clearAllStudents);
         document.getElementById('batchBtn').addEventListener('click', batchImport);
+        document.getElementById('calcWeightBtn').addEventListener('click', calcWeight);
 
         document.getElementById('inputName').addEventListener('keydown', function(e) {
             if (e.key === 'Enter') addStudent();

@@ -152,6 +152,7 @@
 <script>
     var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
     var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+    var CLASS_ID = 'a23aa763-e49f-4ce8-afba-dfc19ee98858';
 
     if (typeof supabase === 'undefined') {
         document.getElementById('resultLog').textContent = '❌ Supabase 库加载失败';
@@ -163,6 +164,7 @@
     var currentStudent = null;
     var isDrawing = false;
     var timer = null;
+    var currentRound = 0;
 
     var displayName = document.getElementById('currentName');
     var displayId = document.getElementById('currentId');
@@ -185,18 +187,17 @@
         }
     }
 
-    function weightedRandom() {
-        if (!students || students.length === 0) return null;
-        var pool = students.filter(function(s) { return (s.weight || 0) > 0; });
-        if (pool.length === 0) return null;
-        var totalWeight = 0;
-        for (var i = 0; i < pool.length; i++) totalWeight += (pool[i].weight || 1.0);
-        var rand = Math.random() * totalWeight;
-        for (var j = 0; j < pool.length; j++) {
-            rand -= (pool[j].weight || 1.0);
-            if (rand <= 0) return pool[j];
+    async function weightedDraw(classId) {
+        try {
+            var { data, error } = await supabaseClient.functions.invoke('weighted-draw', {
+                body: { class_id: classId, draw_num: 1, cool_round: 2 }
+            });
+            if (error) throw error;
+            return data;
+        } catch (err) {
+            console.error('加权抽取失败:', err);
+            return null;
         }
-        return pool[pool.length - 1];
     }
 
     async function startDraw() {
@@ -204,11 +205,6 @@
         await loadStudents();
         if (!students || students.length === 0) {
             resultLog.textContent = '⚠️ 暂无学生';
-            return;
-        }
-        var hasWeight = students.some(function(s) { return (s.weight || 0) > 0; });
-        if (!hasWeight) {
-            resultLog.textContent = '⚠️ 所有学生权重为0';
             return;
         }
         isDrawing = true;
@@ -231,21 +227,33 @@
     }
 
     async function finishDraw() {
-        var chosen = weightedRandom();
+        resultLog.textContent = '📡 正在调用后端抽取算法...';
+        var result = await weightedDraw(CLASS_ID);
+        if (!result || result.code !== 0) {
+            displayName.textContent = '抽取失败';
+            displayId.textContent = '';
+            resultLog.textContent = '⚠️ 抽取失败: ' + (result?.msg || '服务器错误');
+            isDrawing = false;
+            drawBtn.disabled = false;
+            drawBtn.textContent = '🎲 开始抽取';
+            return;
+        }
+        var chosen = result.draw_list && result.draw_list.length > 0 ? result.draw_list[0] : null;
         if (!chosen) {
             displayName.textContent = '抽取失败';
             displayId.textContent = '';
-            resultLog.textContent = '⚠️ 抽取失败';
+            resultLog.textContent = '⚠️ 没有可用学生';
             isDrawing = false;
             drawBtn.disabled = false;
             drawBtn.textContent = '🎲 开始抽取';
             return;
         }
         currentStudent = chosen;
+        currentRound = result.current_round || 0;
         displayName.textContent = chosen.name || '未知';
         displayName.className = 'highlight';
         displayId.textContent = chosen.student_no || '';
-        resultLog.textContent = '🎯 抽中：' + chosen.name;
+        resultLog.textContent = '🎯 第 ' + currentRound + ' 轮抽中：' + chosen.name;
         document.querySelectorAll('.status-buttons button').forEach(function(b) { b.classList.add('active'); });
         isDrawing = false;
         drawBtn.disabled = false;
@@ -259,27 +267,18 @@
         }
 
         var name = currentStudent.name || '未知';
-        var newWeight = Math.max(0.3, (currentStudent.weight || 1.0) - 0.1);
 
         try {
             await supabaseClient
-                .from('students')
-                .update({ weight: newWeight })
-                .eq('id', currentStudent.id);
-
-            await supabaseClient
-                .from('interactions')
+                .from('draw_record')
                 .insert([{
+                    class_id: CLASS_ID,
                     student_id: currentStudent.id,
-                    class_id: 'a23aa763-e49f-4ce8-afba-dfc19ee98858',
-                    type: 'discuss',
-                    note: status,
-                    student_name: name,
-                    student_no: currentStudent.student_no
+                    round: currentRound,
+                    note: status
                 }]);
 
-            currentStudent.weight = newWeight;
-            resultLog.textContent = '📝 ' + name + ' 已记录';
+            resultLog.textContent = '📝 ' + name + ' 已记录为 "' + status + '"';
 
         } catch (err) {
             resultLog.textContent = '⚠️ 操作失败: ' + err.message;
@@ -288,7 +287,7 @@
         document.querySelectorAll('.status-buttons button').forEach(function(btn) {
             btn.classList.remove('active');
         });
-        await loadStudents();
+        currentStudent = null;
     }
 
     window.onload = function() {

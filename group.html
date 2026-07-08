@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慧点 - 智能分组</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f0f4f8;
+            padding: 30px;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        h1 {
+            color: #1a3a5c;
+            border-left: 5px solid #2b7be4;
+            padding-left: 16px;
+            margin-bottom: 25px;
+            font-size: 28px;
+        }
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar input {
+            padding: 8px 14px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            width: 100px;
+        }
+        .toolbar input:focus {
+            border-color: #2b7be4;
+            box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15);
+        }
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn-primary {
+            background: #2b7be4;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #1a5fb4;
+        }
+        .btn-outline {
+            background: transparent;
+            color: #2b7be4;
+            border: 1.5px solid #2b7be4;
+        }
+        .btn-outline:hover {
+            background: #ebf4ff;
+        }
+        .groups-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .group-card {
+            background: #f7fafc;
+            border-radius: 12px;
+            padding: 20px;
+            border: 2px solid #2b7be4;
+        }
+        .group-card h3 {
+            color: #2b7be4;
+            margin-bottom: 15px;
+            font-size: 18px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        .group-member {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #edf2f7;
+        }
+        .group-member:last-child {
+            border-bottom: none;
+        }
+        .member-name {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        .member-weight {
+            font-size: 13px;
+            color: #718096;
+        }
+        .stats {
+            color: #4a5568;
+            font-size: 14px;
+            margin: 10px 0 16px 0;
+        }
+        .nav-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2b7be4;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .nav-link:hover {
+            text-decoration: underline;
+        }
+        .status-msg {
+            padding: 10px 16px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        .status-msg.success {
+            display: block;
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #c6f6d5;
+        }
+        .status-msg.error {
+            display: block;
+            background: #fff5f5;
+            color: #9b2c2c;
+            border: 1px solid #fed7d7;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>👥 慧点 · 智能分组</h1>
+
+    <div id="statusMsg" class="status-msg"></div>
+
+    <div class="toolbar">
+        <label>分组数量：</label>
+        <input type="number" id="groupNum" value="4" min="2" max="20">
+        <button class="btn btn-primary" id="divideBtn">⚡ 开始分组</button>
+        <button class="btn btn-outline" id="refreshBtn">🔄 刷新</button>
+    </div>
+
+    <div class="stats" id="statsInfo">准备就绪</div>
+
+    <div id="groupsArea" style="display:none;">
+        <div class="groups-container" id="groupsContainer"></div>
+    </div>
+
+    <div id="emptyState" style="text-align:center;padding:50px;color:#a0aec0;">
+        <div style="font-size:48px;margin-bottom:10px;">👥</div>
+        <div>点击"开始分组"进行智能异质分组</div>
+    </div>
+
+    <a href="index.html" class="nav-link">← 返回学生管理</a>
+    <a href="draw.html" class="nav-link" style="margin-left:20px;">🎯 去抽取 →</a>
+</div>
+
+<script>
+    var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+    var CLASS_ID = 'a23aa763-e49f-4ce8-afba-dfc19ee98858';
+
+    if (typeof supabase === 'undefined') {
+        document.getElementById('emptyState').innerHTML = '<div style="font-size:48px;margin-bottom:10px;">❌</div><div>Supabase 库加载失败</div>';
+    } else {
+        var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    var statusMsg = document.getElementById('statusMsg');
+    var groupsContainer = document.getElementById('groupsContainer');
+    var groupsArea = document.getElementById('groupsArea');
+    var emptyState = document.getElementById('emptyState');
+    var statsInfo = document.getElementById('statsInfo');
+
+    function showMsg(text, type) {
+        statusMsg.textContent = text;
+        statusMsg.className = 'status-msg ' + type;
+        setTimeout(function() {
+            statusMsg.className = 'status-msg';
+        }, 4000);
+    }
+
+    async function loadStudentsCount() {
+        try {
+            var { data, error } = await supabaseClient.from('students').select('id');
+            if (error) throw error;
+            statsInfo.textContent = '共 ' + (data?.length || 0) + ' 名学生';
+            return data?.length || 0;
+        } catch (err) {
+            statsInfo.textContent = '加载失败';
+            return 0;
+        }
+    }
+
+    async function groupDivide(groupNum) {
+        var count = await loadStudentsCount();
+        if (count < groupNum) {
+            showMsg('⚠️ 学生数量少于分组数量', 'error');
+            return;
+        }
+
+        try {
+            showMsg('⚡ 正在进行智能分组...', 'success');
+            var { data, error } = await supabaseClient.functions.invoke('group-divide-', {
+                body: { class_id: CLASS_ID, group_num: groupNum }
+            });
+            if (error) throw error;
+
+            if (data.code !== 0) {
+                showMsg('❌ 分组失败: ' + (data.msg || '未知错误'), 'error');
+                return;
+            }
+
+            renderGroups(data.group_list);
+            showMsg('✅ 分组完成！', 'success');
+
+        } catch (err) {
+            showMsg('❌ 分组失败: ' + err.message, 'error');
+        }
+    }
+
+    function renderGroups(groupList) {
+        emptyState.style.display = 'none';
+        groupsArea.style.display = 'block';
+
+        var html = '';
+        groupList.forEach(function(group, groupIndex) {
+            var totalWeight = group.reduce(function(sum, s) { return sum + (s.current_weight || 0); }, 0);
+            var avgWeight = (totalWeight / group.length).toFixed(2);
+
+            html += '<div class="group-card">';
+            html += '<h3>第 ' + (groupIndex + 1) + ' 组 <span style="font-weight:normal;font-size:14px;color:#718096;">(平均权重: ' + avgWeight + ')</span></h3>';
+            group.forEach(function(member) {
+                html += '<div class="group-member">';
+                html += '<span class="member-name">' + member.name + '</span>';
+                html += '<span class="member-weight">' + (member.current_weight || 1.0) + '</span>';
+                html += '</div>';
+            });
+            html += '</div>';
+        });
+
+        groupsContainer.innerHTML = html;
+    }
+
+    document.getElementById('divideBtn').addEventListener('click', function() {
+        var num = parseInt(document.getElementById('groupNum').value);
+        if (num < 2) {
+            showMsg('⚠️ 分组数量至少为2', 'error');
+            return;
+        }
+        groupDivide(num);
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', loadStudentsCount);
+
+    loadStudentsCount();
+</script>
+</body>
+</html>

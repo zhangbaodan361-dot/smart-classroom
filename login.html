@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慧点 - 智慧课堂登录</title>
+    <script src="supabase.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #1a3a5c 0%, #2b7be4 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .login-container {
+            background: white;
+            border-radius: 24px;
+            padding: 50px 40px;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .logo h1 {
+            font-size: 36px;
+            color: #1a3a5c;
+            margin-bottom: 8px;
+        }
+        .logo p {
+            color: #718096;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: #2d3748;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus {
+            border-color: #2b7be4;
+            box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15);
+        }
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #2b7be4, #1a5fb4);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .btn-login:hover {
+            transform: translateY(-2px);
+        }
+        .btn-login:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .status-msg {
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .status-msg.success {
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #c6f6d5;
+        }
+        .status-msg.error {
+            background: #fff5f5;
+            color: #9b2c2c;
+            border: 1px solid #fed7d7;
+        }
+        .role-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .role-tab {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f7fafc;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .role-tab.active {
+            border-color: #2b7be4;
+            background: #ebf4ff;
+            color: #2b7be4;
+        }
+        .role-tab span {
+            display: block;
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+        .role-tab span:last-child {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .demo-accounts {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #718096;
+        }
+        .demo-accounts div {
+            margin-bottom: 5px;
+        }
+        .demo-accounts strong {
+            color: #2b7be4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-container">
+    <div class="logo">
+        <h1>🎯 慧点</h1>
+        <p>智慧课堂 · 权重随机抽取系统</p>
+    </div>
+
+    <div id="statusMsg" class="status-msg" style="display:none;"></div>
+
+    <div class="role-tabs">
+        <div class="role-tab active" onclick="selectRole('teacher')">
+            <span>👨‍🏫</span>
+            <span>教师</span>
+        </div>
+        <div class="role-tab" onclick="selectRole('student')">
+            <span>👨‍🎓</span>
+            <span>学生</span>
+        </div>
+        <div class="role-tab" onclick="selectRole('admin')">
+            <span>🔧</span>
+            <span>管理员</span>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="username" placeholder="请输入用户名">
+    </div>
+
+    <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码">
+    </div>
+
+    <button class="btn-login" id="loginBtn" onclick="handleLogin()">登 录</button>
+
+    <div class="demo-accounts">
+        <div><strong>👨‍🏫 教师</strong>: teacher / 123456</div>
+        <div><strong>🔧 管理员</strong>: admin / 123456</div>
+        <div><strong>👨‍🎓 学生</strong>: 任意用户名 / 任意密码</div>
+    </div>
+</div>
+
+<script>
+    var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+
+    var supabaseClient;
+    if (typeof supabase !== 'undefined') {
+        supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    var currentRole = 'teacher';
+
+    function selectRole(role) {
+        currentRole = role;
+        document.querySelectorAll('.role-tab').forEach(function(tab) {
+            tab.classList.remove('active');
+        });
+        event.target.classList.add('active');
+    }
+
+    function showMsg(text, type) {
+        var statusMsg = document.getElementById('statusMsg');
+        statusMsg.textContent = text;
+        statusMsg.className = 'status-msg ' + type;
+        statusMsg.style.display = 'block';
+    }
+
+    async function handleLogin() {
+        var username = document.getElementById('username').value.trim();
+        var password = document.getElementById('password').value;
+
+        if (!username || !password) {
+            showMsg('⚠️ 请完整填写用户名和密码', 'error');
+            return;
+        }
+
+        var loginBtn = document.getElementById('loginBtn');
+        loginBtn.disabled = true;
+        loginBtn.textContent = '登录中...';
+
+        try {
+            var validAccounts = {
+                'teacher': { password: '123456', role: 'teacher' },
+                'admin': { password: '123456', role: 'admin' }
+            };
+
+            var userRole = currentRole;
+            var userId = 'user_' + username + '_' + Date.now();
+
+            if (validAccounts[username]) {
+                if (password === validAccounts[username].password) {
+                    userRole = validAccounts[username].role;
+                    userId = 'user_' + username;
+                } else {
+                    showMsg('❌ 密码错误', 'error');
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = '登 录';
+                    return;
+                }
+            }
+
+            localStorage.setItem('userRole', userRole);
+            localStorage.setItem('userId', userId);
+            localStorage.setItem('userName', username);
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.from('profiles').upsert({
+                        id: userId,
+                        username: username,
+                        role: userRole
+                    });
+                } catch (e) {}
+            }
+
+            window.location.href = 'app.html';
+
+        } catch (err) {
+            showMsg('❌ 登录失败: ' + err.message, 'error');
+            loginBtn.disabled = false;
+            loginBtn.textContent = '登 录';
+        }
+    }
+</script>
+</body>
+</html>
