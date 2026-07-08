@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慧点 - 智慧课堂管理系统</title>
+    <script src="supabase.min.js"></script>
+    <script src="xlsx.full.min.js"></script>
+    <script src="chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: #f0f4f8;
+            overflow: hidden;
+        }
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+        .sidebar {
+            width: 260px;
+            background: #1a3a5c;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            height: 100vh;
+        }
+        .sidebar-header {
+            padding: 25px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .sidebar-header h1 {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .sidebar-header p {
+            font-size: 12px;
+            color: #7aa9e6;
+            margin-top: 4px;
+        }
+        .sidebar-nav {
+            flex: 1;
+            padding: 15px 0;
+            overflow-y: auto;
+        }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 15px;
+        }
+        .nav-item:hover {
+            background: rgba(43, 123, 228, 0.2);
+        }
+        .nav-item.active {
+            background: #2b7be4;
+            border-left: 3px solid #fbbf24;
+        }
+        .nav-item span:first-child {
+            font-size: 20px;
+        }
+        .sidebar-footer {
+            padding: 15px 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #2b7be4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        .user-detail {
+            flex: 1;
+        }
+        .user-name {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .user-role {
+            font-size: 12px;
+            color: #7aa9e6;
+        }
+        .btn-logout {
+            width: 100%;
+            margin-top: 12px;
+            padding: 8px;
+            background: rgba(229, 62, 62, 0.2);
+            color: #f87171;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-logout:hover {
+            background: rgba(229, 62, 62, 0.3);
+        }
+        .main-content {
+            flex: 1;
+            margin-left: 260px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .content-header {
+            background: white;
+            padding: 20px 30px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .content-header h2 {
+            color: #1a3a5c;
+            font-size: 24px;
+        }
+        .content-body {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+        .module-container {
+            display: none;
+        }
+        .module-container.active {
+            display: block;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .btn-primary {
+            background: #2b7be4;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #1a5fb4;
+        }
+        .btn-success {
+            background: #38a169;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #2f855a;
+        }
+        .btn-danger {
+            background: #e53e3e;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c53030;
+        }
+        .btn-outline {
+            background: transparent;
+            color: #2b7be4;
+            border: 1.5px solid #2b7be4;
+        }
+        .btn-outline:hover {
+            background: #ebf4ff;
+        }
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar input, .toolbar select {
+            padding: 8px 14px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        .toolbar input:focus, .toolbar select:focus {
+            border-color: #2b7be4;
+            box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #f7fafc;
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+            color: #2d3748;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #edf2f7;
+        }
+        .badge {
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .badge-teacher { background: #c6f6d5; color: #22543d; }
+        .badge-student { background: #bfdbfe; color: #1e40af; }
+        .badge-admin { background: #fef3c7; color: #92400e; }
+        .empty-row td {
+            text-align: center;
+            color: #a0aec0;
+            padding: 30px 0;
+        }
+        .status-msg {
+            padding: 10px 16px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        .status-msg.success {
+            display: block;
+            background: #f0fff4;
+            color: #22543d;
+            border: 1px solid #c6f6d5;
+        }
+        .status-msg.error {
+            display: block;
+            background: #fff5f5;
+            color: #9b2c2c;
+            border: 1px solid #fed7d7;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal h3 {
+            margin-bottom: 20px;
+            color: #1a3a5c;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: #2d3748;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+            border-color: #2b7be4;
+            box-shadow: 0 0 0 3px rgba(43, 123, 228, 0.15);
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 25px;
+        }
+        .slider-container {
+            margin-bottom: 20px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e2e8f0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2b7be4;
+            cursor: pointer;
+        }
+        .draw-display {
+            background: linear-gradient(135deg, #0b1a2e, #112b45);
+            border-radius: 16px;
+            padding: 50px 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .draw-name {
+            font-size: 64px;
+            font-weight: 700;
+            color: #ffffff;
+            transition: color 0.3s;
+        }
+        .draw-name.rolling { color: #fbbf24; }
+        .draw-name.highlight { color: #34d399; text-shadow: 0 0 40px rgba(52, 211, 153, 0.5); }
+        .draw-id {
+            font-size: 18px;
+            color: #7aa9e6;
+            margin-top: 10px;
+        }
+        .chart-container {
+            height: 300px;
+            position: relative;
+        }
+        .import-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .import-area:hover {
+            border-color: #2b7be4;
+            background: #f7fafc;
+        }
+        .import-area span {
+            font-size: 48px;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .import-area p {
+            color: #718096;
+            font-size: 14px;
+        }
+        #fileInput {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h1>🎯 慧点</h1>
+            <p>智慧课堂管理系统</p>
+        </div>
+        <div class="sidebar-nav" id="sidebarNav">
+        </div>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">👤</div>
+                <div class="user-detail">
+                    <div class="user-name" id="userName">未登录</div>
+                    <div class="user-role" id="userRole">未知角色</div>
+                </div>
+            </div>
+            <button class="btn-logout" onclick="handleLogout()">🔓 退出登录</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="content-header">
+            <h2 id="pageTitle">班级管理</h2>
+            <div id="statusMsg" class="status-msg"></div>
+        </div>
+        <div class="content-body">
+            <div id="module-class" class="module-container active">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📚 班级列表</div>
+                        <div>
+                            <button id="createClassBtn" class="btn btn-primary" onclick="openClassModal()" style="display:none;">➕ 创建班级</button>
+                            <button id="importBtn" class="btn btn-success" onclick="document.getElementById('classImportFile').click()" style="display:none;">📥 批量导入班级</button>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>班级名称</th><th>课程名称</th><th>学生人数</th><th>创建时间</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="classTableBody"><tr class="empty-row"><td colspan="5">加载中...</td></tr></tbody>
+                    </table>
+                    <div id="classImportArea" class="import-area" onclick="document.getElementById('classImportFile').click()" style="display:none;margin-top:15px;">
+                        <span>📁</span>
+                        <p>点击或拖拽 Excel 文件到此处批量导入班级和学生</p>
+                    </div>
+                    <input type="file" id="classImportFile" accept=".xlsx,.xls" onchange="handleClassImport(event)" style="display:none;">
+                    <div id="importPreview" style="margin-top:20px;display:none;">
+                        <h4 style="margin-bottom:15px;">预览导入数据</h4>
+                        <div id="previewContent"></div>
+                        <div style="margin-top:20px;">
+                            <button class="btn btn-primary" onclick="confirmClassImport()">✅ 确认导入</button>
+                            <button class="btn btn-outline" onclick="cancelClassImport()">❌ 取消</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" id="studentCard" style="display:none;">
+                    <div class="card-header">
+                        <div class="card-title">👨‍🎓 学生列表 - <span id="currentClassName"></span></div>
+                        <div>
+                            <button class="btn btn-primary" onclick="openStudentModal()">➕ 添加学生</button>
+                            <div id="importButtons" style="display:none;">
+                                <button class="btn btn-success" onclick="downloadTemplate()">📥 下载模板</button>
+                                <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">📤 批量导入</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="importArea" class="import-area" onclick="document.getElementById('fileInput').click()" style="display:none;">
+                        <span>📁</span>
+                        <p>点击或拖拽 Excel 文件到此处导入学生</p>
+                    </div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleFileUpload(event)">
+                    <table style="margin-top:20px;">
+                        <thead>
+                            <tr><th>学号</th><th>姓名</th><th>OJ分数</th><th>GitHub贡献</th><th>权重</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="studentTableBody"><tr class="empty-row"><td colspan="6">请选择班级查看学生</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="module-weight" class="module-container">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">⚖️ 权重设置</div>
+                        <select id="weightClassSelect" onchange="loadWeightConfig()" style="padding:8px 14px;border-radius:8px;border:1px solid #d0d7de;">
+                            <option value="">选择班级</option>
+                        </select>
+                    </div>
+                    <div id="weightConfigArea">
+                        <div style="text-align:center;padding:50px;color:#a0aec0;">请先选择班级</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📊 学生权重手动调整</div>
+                        <button class="btn btn-success" onclick="calcClassWeight()">🔄 重新计算权重</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>学号</th><th>姓名</th><th>OJ分数</th><th>GitHub贡献</th><th>当前权重</th><th>手动调整</th></tr>
+                        </thead>
+                        <tbody id="weightStudentTableBody"><tr class="empty-row"><td colspan="6">请选择班级</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="module-draw" class="module-container">
+                <div style="background:#0b1a2e;border-radius:16px;padding:30px;">
+                    <div style="text-align:center;margin-bottom:30px;">
+                        <select id="drawClassSelect" onchange="loadDrawStudents()" style="padding:8px 16px;border-radius:8px;border:1px solid #374151;background:#112b45;color:#fff;">
+                            <option value="">选择班级</option>
+                        </select>
+                    </div>
+                    <div style="background:#0d2137;border-radius:16px;padding:40px;text-align:center;margin-bottom:20px;">
+                        <div id="drawName" style="font-size:72px;font-weight:700;color:#34d399;text-shadow:0 0 40px rgba(52,211,153,0.5);">准备就绪</div>
+                        <div id="drawId" style="font-size:20px;color:#7aa9e6;margin-top:15px;"></div>
+                    </div>
+                    <div style="text-align:center;margin-bottom:25px;">
+                        <div style="color:#7aa9e6;font-size:14px;margin-bottom:15px;">共 <span id="totalStudents">0</span> 名学生参与</div>
+                        <div style="display:flex;justify-content:center;align-items:center;gap:20px;">
+                            <label style="display:flex;align-items:center;gap:6px;color:#7aa9e6;">
+                                <input type="radio" name="drawMode" value="single" checked onchange="toggleDrawMode()">单次抽取
+                            </label>
+                            <label style="display:flex;align-items:center;gap:6px;color:#f59e0b;">
+                                <input type="radio" name="drawMode" value="continuous" onchange="toggleDrawMode()">连续抽取
+                            </label>
+                            <select id="drawCount" style="padding:6px 12px;border-radius:6px;border:1px solid #374151;background:#112b45;color:#fff;">
+                                <option value="1">1人</option>
+                                <option value="2">2人</option>
+                                <option value="3">3人</option>
+                                <option value="4">4人</option>
+                                <option value="5">5人</option>
+                            </select>
+                            <label style="display:flex;align-items:center;gap:6px;color:#34d399;">
+                                <input type="checkbox" id="coolMode" checked>免答模式
+                            </label>
+                        </div>
+                    </div>
+                    <div style="text-align:center;margin-bottom:20px;">
+                        <button id="drawBtn" onclick="startDraw()" style="padding:15px 60px;font-size:20px;font-weight:700;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:30px;cursor:pointer;transition:transform 0.2s;">开始抽取</button>
+                    </div>
+                    <div style="display:flex;justify-content:center;gap:15px;margin-bottom:25px;">
+                        <button onclick="markStatus('已答')" style="padding:10px 30px;font-size:16px;font-weight:600;background:#34d399;color:#064e3b;border:none;border-radius:20px;cursor:pointer;">已答</button>
+                        <button onclick="markStatus('缺勤')" style="padding:10px 30px;font-size:16px;font-weight:600;background:#f87171;color:#7f1d1d;border:none;border-radius:20px;cursor:pointer;">缺勤</button>
+                        <button onclick="markStatus('迟到')" style="padding:10px 30px;font-size:16px;font-weight:600;background:#fbbf24;color:#92400e;border:none;border-radius:20px;cursor:pointer;">迟到</button>
+                    </div>
+                    <div style="background:#0d2137;border-radius:12px;padding:20px;">
+                        <div id="drawHistory" style="max-height:200px;overflow-y:auto;">
+                            <div style="text-align:center;color:#4b5563;padding:20px;">暂无抽取记录</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="module-feedback" class="module-container">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">💬 课堂反馈</div>
+                        <select id="feedbackClassSelect" onchange="loadFeedbackStudents()" style="padding:8px 14px;border-radius:8px;border:1px solid #d0d7de;">
+                            <option value="">选择班级</option>
+                        </select>
+                    </div>
+                    <div style="text-align:center;padding:40px;">
+                        <div style="font-size:72px;margin-bottom:20px;">😊</div>
+                        <h3 style="font-size:24px;color:#2d3748;margin-bottom:30px;">你听懂了吗？</h3>
+                        <div style="display:flex;justify-content:center;gap:20px;">
+                            <button onclick="submitFeedback(true)" style="padding:15px 40px;font-size:20px;font-weight:700;background:#34d399;color:#064e3b;border:none;border-radius:30px;cursor:pointer;">听懂了</button>
+                            <button onclick="submitFeedback(false)" style="padding:15px 40px;font-size:20px;font-weight:700;background:#f87171;color:#7f1d1d;border:none;border-radius:30px;cursor:pointer;">没听懂</button>
+                        </div>
+                        <div style="margin-top:30px;color:#718096;">
+                            当前轮次：<span id="currentRound" style="font-weight:bold;color:#2b7be4;">1</span>
+                        </div>
+                    </div>
+                    <div id="feedbackStats" style="display:none;">
+                        <h4 style="margin-bottom:15px;">反馈统计</h4>
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;">
+                            <div class="card" style="text-align:center;">
+                                <div style="font-size:36px;font-weight:700;color:#34d399;" id="statUnderstand">0</div>
+                                <div style="font-size:14px;color:#718096;">听懂人数</div>
+                            </div>
+                            <div class="card" style="text-align:center;">
+                                <div style="font-size:36px;font-weight:700;color:#f87171;" id="statNotUnderstand">0</div>
+                                <div style="font-size:14px;color:#718096;">没听懂人数</div>
+                            </div>
+                            <div class="card" style="text-align:center;">
+                                <div style="font-size:36px;font-weight:700;color:#2b7be4;" id="statTotalFeedback">0</div>
+                                <div style="font-size:14px;color:#718096;">总反馈数</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="module-record" class="module-container">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📝 互动记录</div>
+                        <select id="recordClassSelect" onchange="loadRecords()" style="padding:8px 14px;border-radius:8px;border:1px solid #d0d7de;">
+                            <option value="">选择班级</option>
+                        </select>
+                    </div>
+                    <div class="toolbar">
+                        <input type="date" id="recordDate">
+                        <select id="recordStatus">
+                            <option value="">全部状态</option>
+                            <option value="已答">已答</option>
+                            <option value="缺勤">缺勤</option>
+                            <option value="迟到">迟到</option>
+                        </select>
+                        <button class="btn btn-outline" onclick="loadRecords()">🔍 筛选</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>轮次</th><th>学号</th><th>姓名</th><th>状态</th><th>评价</th><th>备注</th><th>时间</th></tr>
+                        </thead>
+                        <tbody id="recordTableBody"><tr class="empty-row"><td colspan="7">加载中...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="module-stats" class="module-container">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📊 数据统计</div>
+                        <select id="statsClassSelect" onchange="loadStats()" style="padding:8px 14px;border-radius:8px;border:1px solid #d0d7de;">
+                            <option value="">选择班级/年级</option>
+                        </select>
+                    </div>
+                    <div class="toolbar">
+                        <input type="date" id="statsStartDate">
+                        <input type="date" id="statsEndDate">
+                        <button class="btn btn-outline" onclick="loadStats()">📈 更新统计</button>
+                        <button class="btn btn-success" onclick="exportStats()">📥 导出数据</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-bottom:20px;">
+                        <div class="card" style="text-align:center;padding:20px;">
+                            <div style="font-size:36px;font-weight:700;color:#2b7be4;" id="statTotal">0</div>
+                            <div style="font-size:14px;color:#718096;">总抽取次数</div>
+                        </div>
+                        <div class="card" style="text-align:center;padding:20px;">
+                            <div style="font-size:36px;font-weight:700;color:#38a169;" id="statAnswered">0</div>
+                            <div style="font-size:14px;color:#718096;">已答人数</div>
+                        </div>
+                        <div class="card" style="text-align:center;padding:20px;">
+                            <div style="font-size:36px;font-weight:700;color:#e53e3e;" id="statAbsent">0</div>
+                            <div style="font-size:14px;color:#718096;">缺勤人数</div>
+                        </div>
+                        <div class="card" style="text-align:center;padding:20px;">
+                            <div style="font-size:36px;font-weight:700;color:#f59e0b;" id="statAvgWeight">0</div>
+                            <div style="font-size:14px;color:#718096;">平均权重</div>
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+                        <div class="card">
+                            <h4 style="margin-bottom:15px;">📊 状态分布（饼图）</h4>
+                            <div style="height:250px;">
+                                <canvas id="statusPieChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h4 style="margin-bottom:15px;">📈 参与情况（柱状图）</h4>
+                            <div style="height:250px;">
+                                <canvas id="participationBarChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h4 style="margin-bottom:15px;">📉 抽取趋势（折线图）</h4>
+                        <div style="height:300px;">
+                            <canvas id="trendLineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="classModal">
+    <div class="modal">
+        <h3>➕ 创建班级</h3>
+        <div class="form-group">
+            <label>班级名称</label>
+            <input type="text" id="inputClassName" placeholder="如：2024级计算机1班">
+        </div>
+        <div class="form-group">
+            <label>课程名称</label>
+            <input type="text" id="inputCourseName" placeholder="如：数据结构">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('classModal')">取消</button>
+            <button class="btn btn-primary" onclick="createClass()">创建</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="studentModal">
+    <div class="modal">
+        <h3>➕ 添加学生</h3>
+        <div class="form-group">
+            <label>学号</label>
+            <input type="text" id="inputStudentNo" placeholder="如：2024001">
+        </div>
+        <div class="form-group">
+            <label>姓名</label>
+            <input type="text" id="inputStudentName" placeholder="如：张伟">
+        </div>
+        <div class="form-group">
+            <label>OJ分数</label>
+            <input type="number" id="inputOjScore" value="0">
+        </div>
+        <div class="form-group">
+            <label>GitHub贡献</label>
+            <input type="number" id="inputGithubContrib" value="0">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeModal('studentModal')">取消</button>
+            <button class="btn btn-primary" onclick="addStudent()">添加</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    var SUPABASE_URL = 'https://ulpghjssuednvgruswem.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVscGdoanNzdWVkbnZncnVzd2VtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwNjQxNjQsImV4cCI6MjA5ODY0MDE2NH0.WXxNr_EwtkOHpbSUfG69dmEXm6duqGqmDejO84jlJho';
+
+    if (typeof supabase === 'undefined') {
+        alert('Supabase 库加载失败');
+        window.location.href = 'login.html';
+    }
+    var supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    var userRole = localStorage.getItem('userRole');
+    var userId = localStorage.getItem('userId');
+    var userEmail = localStorage.getItem('userEmail');
+
+    var currentClassId = 'a23aa763-e49f-4ce8-afba-dfc19ee98858';
+
+    var charts = {};
+
+    var navItems = {
+        teacher: [
+            { id: 'class', name: '班级管理', icon: '📚' },
+            { id: 'weight', name: '权重设置', icon: '⚖️' },
+            { id: 'draw', name: '随机抽取', icon: '🎲' },
+            { id: 'record', name: '互动记录', icon: '📝' },
+            { id: 'stats', name: '数据统计', icon: '📊' }
+        ],
+        student: [
+            { id: 'feedback', name: '课堂反馈', icon: '💬' }
+        ],
+        admin: [
+            { id: 'class', name: '班级管理', icon: '📚' },
+            { id: 'weight', name: '权重设置', icon: '⚖️' },
+            { id: 'record', name: '互动记录', icon: '📝' },
+            { id: 'stats', name: '数据统计', icon: '📊' }
+        ]
+    };
+
+    function initApp() {
+        if (!userRole) {
+            window.location.href = 'login.html';
+            return;
+        }
+
+        var userName = localStorage.getItem('userName') || '用户';
+        document.getElementById('userName').textContent = userName;
+        document.getElementById('userRole').textContent = userRole === 'teacher' ? '教师' : (userRole === 'student' ? '学生' : '管理员');
+        document.getElementById('userAvatar').textContent = userRole === 'teacher' ? '👨‍🏫' : (userRole === 'student' ? '👨‍🎓' : '🔧');
+
+        var isAdmin = userRole === 'admin';
+        document.getElementById('importBtn').style.display = isAdmin ? 'inline-block' : 'none';
+        document.getElementById('classImportArea').style.display = isAdmin ? 'block' : 'none';
+        document.getElementById('createClassBtn').style.display = isAdmin ? 'inline-block' : 'none';
+
+        var nav = document.getElementById('sidebarNav');
+        var items = navItems[userRole] || navItems.student;
+        var html = '';
+        items.forEach(function(item) {
+            html += '<div class="nav-item" onclick="switchModule(\'' + item.id + '\')"><span>' + item.icon + '</span><span>' + item.name + '</span></div>';
+        });
+        nav.innerHTML = html;
+
+        switchModule(userRole === 'student' ? 'feedback' : 'class');
+        if (userRole === 'student') {
+            loadFeedbackClassOptions();
+        } else {
+            loadClasses();
+        }
+    }
+
+    function switchModule(moduleId) {
+        document.querySelectorAll('.nav-item').forEach(function(item) {
+            item.classList.remove('active');
+        });
+        
+        var navItems = document.querySelectorAll('.nav-item');
+        for (var i = 0; i < navItems.length; i++) {
+            if (navItems[i].textContent.indexOf(moduleId === 'class' ? '班级管理' : 
+                moduleId === 'weight' ? '权重设置' : 
+                moduleId === 'draw' ? '随机抽取' : 
+                moduleId === 'feedback' ? '课堂反馈' : 
+                moduleId === 'record' ? '互动记录' : '数据统计') !== -1) {
+                navItems[i].classList.add('active');
+                break;
+            }
+        }
+
+        document.querySelectorAll('.module-container').forEach(function(container) {
+            container.classList.remove('active');
+        });
+        document.getElementById('module-' + moduleId).classList.add('active');
+
+        var titles = { class: '班级管理', weight: '权重设置', draw: '随机抽取', feedback: '课堂反馈', record: '互动记录', stats: '数据统计' };
+        document.getElementById('pageTitle').textContent = titles[moduleId];
+
+        if (moduleId === 'class') loadClasses();
+        if (moduleId === 'weight') loadWeightClassOptions();
+        if (moduleId === 'draw') loadDrawClassOptions();
+        if (moduleId === 'feedback') loadFeedbackClassOptions();
+        if (moduleId === 'record') loadRecordClassOptions();
+        if (moduleId === 'stats') loadStatsClassOptions();
+    }
+
+    function handleLogout() {
+        localStorage.clear();
+        window.location.href = 'login.html';
+    }
+
+    function showMsg(text, type) {
+        var statusMsg = document.getElementById('statusMsg');
+        statusMsg.textContent = text;
+        statusMsg.className = 'status-msg ' + type;
+        setTimeout(function() {
+            statusMsg.className = 'status-msg';
+        }, 4000);
+    }
+
+    function openModal(modalId) {
+        document.getElementById(modalId).classList.add('active');
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).classList.remove('active');
+    }
+
+    function openClassModal() {
+        openModal('classModal');
+    }
+
+    function openStudentModal() {
+        openModal('studentModal');
+    }
+
+    async function loadClasses() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('*');
+            if (error) throw error;
+
+            var tbody = document.getElementById('classTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="5">暂无班级，点击创建班级</td></tr>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var c = data[i];
+                var className = c.name || c.class_name;
+                html += '<tr><td><strong>' + className + '</strong></td><td>-</td><td>-</td><td>' + (c.created_at ? new Date(c.created_at).toLocaleString() : '-') + '</td><td><button class="btn btn-primary" style="padding:4px 12px;font-size:13px;margin-right:6px;" onclick="selectClass(\'' + c.id + '\', \'' + className + '\')">查看学生</button><button class="btn btn-danger" style="padding:4px 12px;font-size:13px;" onclick="deleteClass(\'' + c.id + '\')">删除</button></td></tr>';
+            }
+            tbody.innerHTML = html;
+
+        } catch (err) {
+            showMsg('加载失败: ' + err.message, 'error');
+        }
+    }
+
+    async function createClass() {
+        var name = document.getElementById('inputClassName').value.trim();
+        var course = document.getElementById('inputCourseName').value.trim();
+
+        if (!name) {
+            showMsg('请填写班级名称', 'error');
+            return;
+        }
+
+        try {
+            var { error } = await supabaseClient.from('classes').insert([{
+                name: name
+            }]);
+            if (error) throw error;
+
+            showMsg('班级创建成功', 'success');
+            closeModal('classModal');
+            document.getElementById('inputClassName').value = '';
+            document.getElementById('inputCourseName').value = '';
+            loadClasses();
+
+        } catch (err) {
+            showMsg('创建失败: ' + err.message, 'error');
+        }
+    }
+
+    async function deleteClass(classId) {
+        if (!confirm('确定删除该班级？删除后相关的学生数据也会被删除！')) return;
+        try {
+            await supabaseClient.from('students').delete().eq('class_id', classId);
+            await supabaseClient.from('weight_configs').delete().eq('class_id', classId);
+            await supabaseClient.from('draw_record').delete().eq('class_id', classId);
+            await supabaseClient.from('student_feedback').delete().eq('class_id', classId);
+            var { error } = await supabaseClient.from('classes').delete().eq('id', classId);
+            if (error) throw error;
+            showMsg('班级删除成功', 'success');
+            loadClasses();
+            document.getElementById('studentCard').style.display = 'none';
+        } catch (err) {
+            showMsg('删除失败: ' + err.message, 'error');
+        }
+    }
+
+    async function selectClass(classId, className) {
+        currentClassId = classId;
+        document.getElementById('currentClassName').textContent = className;
+        document.getElementById('studentCard').style.display = 'block';
+        
+        loadStudents(classId);
+    }
+
+    async function loadStudents(classId) {
+        try {
+            var { data, error } = await supabaseClient.from('students').select('*').eq('class_id', classId);
+            if (error) throw error;
+
+            var tbody = document.getElementById('studentTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无学生，请添加</td></tr>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var s = data[i];
+                html += '<tr><td>' + s.student_no + '</td><td>' + s.name + '</td><td>' + (s.oj_score || 0) + '</td><td>' + (s.github_contrib || 0) + '</td><td>' + (s.current_weight || 1.0) + '</td><td><button class="btn btn-danger" style="padding:4px 12px;font-size:13px;" onclick="deleteStudent(\'' + s.id + '\')">删除</button></td></tr>';
+            }
+            tbody.innerHTML = html;
+
+        } catch (err) {
+            showMsg('加载失败: ' + err.message, 'error');
+        }
+    }
+
+    async function addStudent() {
+        var studentNo = document.getElementById('inputStudentNo').value.trim();
+        var name = document.getElementById('inputStudentName').value.trim();
+        var ojScore = parseInt(document.getElementById('inputOjScore').value) || 0;
+        var github = parseInt(document.getElementById('inputGithubContrib').value) || 0;
+
+        if (!studentNo || !name) {
+            showMsg('请填写学号和姓名', 'error');
+            return;
+        }
+
+        try {
+            var { error } = await supabaseClient.from('students').insert([{
+                class_id: currentClassId,
+                student_no: studentNo,
+                name: name,
+                oj_score: ojScore,
+                github_contrib: github,
+                current_weight: 1.0
+            }]);
+            if (error) throw error;
+
+            showMsg('学生添加成功', 'success');
+            closeModal('studentModal');
+            document.getElementById('inputStudentNo').value = '';
+            document.getElementById('inputStudentName').value = '';
+            document.getElementById('inputOjScore').value = '0';
+            document.getElementById('inputGithubContrib').value = '0';
+            loadStudents(currentClassId);
+
+        } catch (err) {
+            showMsg('添加失败: ' + err.message, 'error');
+        }
+    }
+
+    async function deleteStudent(studentId) {
+        if (!confirm('确定删除该学生？')) return;
+        try {
+            var { error } = await supabaseClient.from('students').delete().eq('id', studentId);
+            if (error) throw error;
+            loadStudents(currentClassId);
+            showMsg('删除成功', 'success');
+        } catch (err) {
+            showMsg('删除失败: ' + err.message, 'error');
+        }
+    }
+
+    function downloadTemplate() {
+        var data = [
+            ['学号', '姓名', 'OJ分数', 'GitHub贡献'],
+            ['2024001', '张伟', 100, 0],
+            ['2024002', '李静', 200, 5]
+        ];
+        var ws = XLSX.utils.aoa_to_sheet(data);
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '学生数据');
+        XLSX.writeFile(wb, '学生导入模板.xlsx');
+    }
+
+    function downloadClassTemplate() {
+        var wb = XLSX.utils.book_new();
+        
+        var class1Data = [
+            ['班级名称', '2024级计算机科学与技术1班'],
+            ['课程名称', '数据结构'],
+            ['', ''],
+            ['学号', '姓名', 'OJ分数', 'GitHub贡献'],
+            ['2024001', '张伟', 150, 10],
+            ['2024002', '李静', 200, 15],
+            ['2024003', '王强', 180, 8]
+        ];
+        var ws1 = XLSX.utils.aoa_to_sheet(class1Data);
+        XLSX.utils.book_append_sheet(wb, ws1, '2024级计算机1班');
+        
+        var class2Data = [
+            ['班级名称', '2024级软件工程2班'],
+            ['课程名称', '数据库原理'],
+            ['', ''],
+            ['学号', '姓名', 'OJ分数', 'GitHub贡献'],
+            ['2024101', '刘芳', 220, 20],
+            ['2024102', '陈明', 190, 12]
+        ];
+        var ws2 = XLSX.utils.aoa_to_sheet(class2Data);
+        XLSX.utils.book_append_sheet(wb, ws2, '2024级软件工程2班');
+        
+        XLSX.writeFile(wb, '班级导入模板.xlsx');
+    }
+
+    var importDataCache = [];
+
+    function handleClassImport(event) {
+        var file = event.target.files[0];
+        if (!file) return;
+
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                var data = new Uint8Array(e.target.result);
+                var workbook = XLSX.read(data, { type: 'array' });
+                var sheets = workbook.SheetNames;
+                
+                importDataCache = [];
+                
+                for (var i = 0; i < sheets.length; i++) {
+                    var sheetName = sheets[i];
+                    var sheet = workbook.Sheets[sheetName];
+                    var jsonData = XLSX.utils.sheet_to_json(sheet);
+                    
+                    var className = '';
+                    var courseName = '';
+                    var students = [];
+                    
+                    for (var j = 0; j < jsonData.length; j++) {
+                        var row = jsonData[j];
+                        if (row['班级名称']) {
+                            className = row['班级名称'];
+                        } else if (row['课程名称']) {
+                            courseName = row['课程名称'];
+                        } else if (row['学号']) {
+                            students.push({
+                                student_no: row['学号'],
+                                name: row['姓名'],
+                                oj_score: parseInt(row['OJ分数'] || 0),
+                                github_contrib: parseInt(row['GitHub贡献'] || 0),
+                                current_weight: 1.0
+                            });
+                        }
+                    }
+                    
+                    if (className && courseName) {
+                        importDataCache.push({
+                            class_name: className,
+                            course_name: courseName,
+                            students: students
+                        });
+                    }
+                }
+                
+                if (importDataCache.length === 0) {
+                    showMsg('未能解析到有效的班级数据，请检查模板格式', 'error');
+                    return;
+                }
+                
+                var previewHtml = '';
+                for (var k = 0; k < importDataCache.length; k++) {
+                    var item = importDataCache[k];
+                    previewHtml += '<div style="background:#f7fafc;padding:15px;border-radius:8px;margin-bottom:15px;">';
+                    previewHtml += '<strong>班级: ' + item.class_name + '</strong>';
+                    previewHtml += '<span style="margin-left:15px;color:#718096;">课程: ' + item.course_name + '</span>';
+                    previewHtml += '<span style="margin-left:15px;color:#2b7be4;">学生数: ' + item.students.length + '</span>';
+                    if (item.students.length > 0) {
+                        previewHtml += '<table style="margin-top:10px;width:100%;font-size:13px;">';
+                        previewHtml += '<tr><th>学号</th><th>姓名</th><th>OJ分数</th><th>GitHub</th></tr>';
+                        for (var m = 0; m < item.students.length; m++) {
+                            var s = item.students[m];
+                            previewHtml += '<tr><td>' + s.student_no + '</td><td>' + s.name + '</td><td>' + s.oj_score + '</td><td>' + s.github_contrib + '</td></tr>';
+                        }
+                        previewHtml += '</table>';
+                    }
+                    previewHtml += '</div>';
+                }
+                
+                document.getElementById('previewContent').innerHTML = previewHtml;
+                document.getElementById('importPreview').style.display = 'block';
+                
+            } catch (err) {
+                showMsg('解析文件失败: ' + err.message, 'error');
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    async function confirmClassImport() {
+        if (importDataCache.length === 0) return;
+        
+        try {
+            for (var i = 0; i < importDataCache.length; i++) {
+                var item = importDataCache[i];
+                var { data: classData, error: classError } = await supabaseClient.from('classes').insert([{
+                    teacher_id: userId,
+                    class_name: item.class_name,
+                    course_name: item.course_name
+                }]).select();
+                
+                if (classError) throw classError;
+                
+                var classId = classData[0].id;
+                var studentsWithClassId = item.students.map(function(s) {
+                    return { ...s, class_id: classId };
+                });
+                
+                await supabaseClient.from('students').insert(studentsWithClassId);
+            }
+            
+            showMsg('成功导入 ' + importDataCache.length + ' 个班级，共 ' + importDataCache.reduce(function(sum, item) { return sum + item.students.length; }, 0) + ' 名学生', 'success');
+            cancelClassImport();
+            
+        } catch (err) {
+            showMsg('导入失败: ' + err.message, 'error');
+        }
+    }
+
+    function cancelClassImport() {
+        document.getElementById('importPreview').style.display = 'none';
+        document.getElementById('classImportFile').value = '';
+        importDataCache = [];
+    }
+
+    function handleFileUpload(event) {
+        var file = event.target.files[0];
+        if (!file) return;
+
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                var data = new Uint8Array(e.target.result);
+                var workbook = XLSX.read(data, { type: 'array' });
+                var sheet = workbook.Sheets[workbook.SheetNames[0]];
+                var jsonData = XLSX.utils.sheet_to_json(sheet);
+
+                var students = [];
+                for (var i = 0; i < jsonData.length; i++) {
+                    var row = jsonData[i];
+                    students.push({
+                        class_id: currentClassId,
+                        student_no: row['学号'] || row['student_no'] || '',
+                        name: row['姓名'] || row['name'] || '',
+                        oj_score: parseInt(row['OJ分数'] || row['oj_score'] || 0),
+                        github_contrib: parseInt(row['GitHub贡献'] || row['github_contrib'] || 0),
+                        current_weight: 1.0
+                    });
+                }
+
+                importStudents(students);
+            } catch (err) {
+                showMsg('解析文件失败: ' + err.message, 'error');
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    async function importStudents(students) {
+        try {
+            var { error } = await supabaseClient.from('students').insert(students);
+            if (error) throw error;
+            showMsg('成功导入 ' + students.length + ' 名学生', 'success');
+            loadStudents(currentClassId);
+        } catch (err) {
+            showMsg('导入失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadWeightClassOptions() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('id, class_name');
+            if (error) throw error;
+
+            var select = document.getElementById('weightClassSelect');
+            select.innerHTML = '<option value="">选择班级</option>';
+            for (var i = 0; i < data.length; i++) {
+                select.innerHTML += '<option value="' + data[i].id + '">' + data[i].class_name + '</option>';
+            }
+
+        } catch (err) {
+            showMsg('加载班级失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadWeightConfig() {
+        var classId = document.getElementById('weightClassSelect').value;
+        if (!classId) {
+            document.getElementById('weightConfigArea').innerHTML = '<div style="text-align:center;padding:50px;color:#a0aec0;">请先选择班级</div>';
+            return;
+        }
+
+        try {
+            var { data, error } = await supabaseClient.from('weight_configs').select('config_json').eq('class_id', classId).single();
+            if (error && error.code !== 'PGRST116') throw error;
+
+            var config = data ? data.config_json : { oj_rate: 0.01, github_rate: 0.01 };
+
+            document.getElementById('weightConfigArea').innerHTML = `
+                <div class="slider-container">
+                    <div class="slider-label"><span>OJ分数权重系数</span><span>${config.oj_rate}</span></div>
+                    <input type="range" min="0" max="0.1" step="0.001" value="${config.oj_rate}" onchange="updateWeightConfig('oj_rate', this.value)">
+                </div>
+                <div class="slider-container">
+                    <div class="slider-label"><span>GitHub贡献权重系数</span><span>${config.github_rate}</span></div>
+                    <input type="range" min="0" max="0.1" step="0.001" value="${config.github_rate}" onchange="updateWeightConfig('github_rate', this.value)">
+                </div>
+                <div style="background:#f7fafc;padding:15px;border-radius:8px;margin-top:20px;">
+                    <strong>权重计算公式:</strong>
+                    <p style="margin-top:8px;color:#718096;">current_weight = oj_score × oj_rate + github_contrib × github_rate</p>
+                </div>
+            `;
+
+            loadWeightStudents(classId);
+
+        } catch (err) {
+            showMsg('加载配置失败: ' + err.message, 'error');
+        }
+    }
+
+    async function updateWeightConfig(key, value) {
+        var classId = document.getElementById('weightClassSelect').value;
+        try {
+            var { data, error } = await supabaseClient.from('weight_configs').select('config_json').eq('class_id', classId).single();
+            var config = data ? data.config_json : { oj_rate: 0.01, github_rate: 0.01 };
+            config[key] = parseFloat(value);
+
+            await supabaseClient.from('weight_configs').upsert([{
+                class_id: classId,
+                config_json: config
+            }], { onConflict: 'class_id' });
+
+        } catch (err) {
+            showMsg('更新失败: ' + err.message, 'error');
+        }
+    }
+
+    async function calcClassWeight() {
+        var classId = document.getElementById('weightClassSelect').value;
+        if (!classId) {
+            showMsg('请选择班级', 'error');
+            return;
+        }
+
+        try {
+            showMsg('正在计算权重...', 'success');
+            
+            var { data: configData, error: configError } = await supabaseClient.from('weight_configs').select('config_json').eq('class_id', classId).single();
+            var config = configData ? configData.config_json : { oj_rate: 0.01, github_rate: 0.01 };
+
+            var { data: students, error: studentsError } = await supabaseClient.from('students').select('id, oj_score, github_contrib').eq('class_id', classId);
+            if (studentsError) throw studentsError;
+
+            var updates = [];
+            for (var i = 0; i < students.length; i++) {
+                var s = students[i];
+                var weight = (s.oj_score || 0) * config.oj_rate + (s.github_contrib || 0) * config.github_rate;
+                updates.push({
+                    id: s.id,
+                    current_weight: parseFloat(weight.toFixed(4))
+                });
+            }
+
+            if (updates.length > 0) {
+                var { error: updateError } = await supabaseClient.from('students').upsert(updates);
+                if (updateError) throw updateError;
+            }
+
+            showMsg('✅ 权重计算完成，更新 ' + updates.length + ' 名学生', 'success');
+            loadWeightStudents(classId);
+
+        } catch (err) {
+            showMsg('❌ 计算失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadWeightStudents(classId) {
+        try {
+            var { data, error } = await supabaseClient.from('students').select('*').eq('class_id', classId);
+            if (error) throw error;
+
+            var tbody = document.getElementById('weightStudentTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无学生</td></tr>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var s = data[i];
+                html += '<tr><td>' + s.student_no + '</td><td>' + s.name + '</td><td>' + (s.oj_score || 0) + '</td><td>' + (s.github_contrib || 0) + '</td><td>' + (s.current_weight || 1.0) + '</td><td><input type="number" step="0.1" value="' + (s.current_weight || 1.0) + '" onchange="editStudentWeight(\'' + s.id + '\', this.value)" style="width:80px;padding:4px;border-radius:6px;border:1px solid #d0d7de;"></td></tr>';
+            }
+            tbody.innerHTML = html;
+
+        } catch (err) {
+            showMsg('加载失败: ' + err.message, 'error');
+        }
+    }
+
+    async function editStudentWeight(studentId, weight) {
+        try {
+            var { error } = await supabaseClient.from('students').update({
+                current_weight: parseFloat(weight)
+            }).eq('id', studentId);
+            if (error) throw error;
+            showMsg('权重更新成功', 'success');
+        } catch (err) {
+            showMsg('更新失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadDrawClassOptions() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('id, class_name');
+            if (error) throw error;
+
+            var select = document.getElementById('drawClassSelect');
+            select.innerHTML = '<option value="">选择班级</option>';
+            for (var i = 0; i < data.length; i++) {
+                select.innerHTML += '<option value="' + data[i].id + '">' + data[i].class_name + '</option>';
+            }
+
+        } catch (err) {
+            showMsg('加载班级失败: ' + err.message, 'error');
+        }
+    }
+
+    window.currentDrawStudent = null;
+    var isDrawing = false;
+    var drawTimer = null;
+    var drawStatusMap = {};
+
+    async function loadDrawStudents() {
+        var classId = document.getElementById('drawClassSelect').value;
+        if (classId) currentClassId = classId;
+        
+        try {
+            var { data, error } = await supabaseClient.from('students').select('id').eq('class_id', classId);
+            if (error) throw error;
+            document.getElementById('totalStudents').textContent = data ? data.length : 0;
+        } catch (err) {
+            document.getElementById('totalStudents').textContent = 0;
+        }
+    }
+
+    function toggleDrawMode() {
+    }
+
+    async function startDraw() {
+        if (isDrawing) return;
+
+        var classId = document.getElementById('drawClassSelect').value;
+        var drawCount = parseInt(document.getElementById('drawCount').value) || 1;
+        var coolRound = document.getElementById('coolMode').checked ? 2 : 0;
+
+        if (!classId) {
+            showMsg('请选择班级', 'error');
+            return;
+        }
+
+        isDrawing = true;
+        document.getElementById('drawBtn').disabled = true;
+        document.getElementById('drawBtn').textContent = '抽取中...';
+
+        try {
+            var { data: students, error: studentsError } = await supabaseClient.from('students').select('id, name, student_no, current_weight').eq('class_id', classId);
+            if (studentsError) throw studentsError;
+
+            if (!students || students.length === 0) {
+                showMsg('没有可用学生', 'error');
+                isDrawing = false;
+                document.getElementById('drawBtn').disabled = false;
+                document.getElementById('drawBtn').textContent = '开始抽取';
+                return;
+            }
+
+            var excludeStudentIds = [];
+            if (coolRound > 0) {
+                var { data: recentRecords, error: recordsError } = await supabaseClient.from('draw_record').select('student_id').eq('class_id', classId).order('round', { ascending: false }).limit(coolRound * 5);
+                if (!recordsError && recentRecords) {
+                    excludeStudentIds = recentRecords.map(r => r.student_id);
+                }
+            }
+
+            var candidates = students.filter(s => !excludeStudentIds.includes(s.id));
+            
+            if (candidates.length === 0) {
+                candidates = students;
+            }
+
+            var { data: lastRound, error: roundError } = await supabaseClient.from('draw_record').select('round').eq('class_id', classId).order('round', { ascending: false }).limit(1);
+            var currentRound = (lastRound && lastRound[0] && lastRound[0].round) ? lastRound[0].round + 1 : 1;
+
+            var drawList = [];
+            for (var i = 0; i < drawCount && candidates.length > 0; i++) {
+                var totalWeight = candidates.reduce((sum, s) => sum + (s.current_weight || 1), 0);
+                var random = Math.random() * totalWeight;
+                var cumulative = 0;
+                var selectedIdx = 0;
+
+                for (var j = 0; j < candidates.length; j++) {
+                    cumulative += candidates[j].current_weight || 1;
+                    if (random <= cumulative) {
+                        selectedIdx = j;
+                        break;
+                    }
+                }
+
+                var selected = candidates[selectedIdx];
+                drawList.push(selected);
+                candidates.splice(selectedIdx, 1);
+
+                await supabaseClient.from('draw_record').insert({
+                    class_id: classId,
+                    student_id: selected.id,
+                    round: currentRound
+                });
+            }
+
+            console.log('drawList generated:', drawList);
+            window.currentDrawStudent = drawList[0];
+            console.log('currentDrawStudent set:', window.currentDrawStudent);
+            
+            var displayName = document.getElementById('drawName');
+            var displayId = document.getElementById('drawId');
+
+            displayName.style.color = '#f59e0b';
+            displayName.style.textShadow = 'none';
+
+            var count = 0;
+            var maxCount = 25;
+            drawTimer = setInterval(function() {
+                var randomIdx = Math.floor(Math.random() * drawList.length);
+                displayName.textContent = drawList[randomIdx].name;
+                displayId.textContent = drawList[randomIdx].student_no || '';
+                count++;
+                if (count >= maxCount) {
+                    clearInterval(drawTimer);
+                    displayName.style.color = '#34d399';
+                    displayName.style.textShadow = '0 0 40px rgba(52,211,153,0.5)';
+                    displayName.textContent = drawList[0].name;
+                    displayId.textContent = drawList[0].student_no || '';
+
+                    addToHistory(drawList[0]);
+
+                    isDrawing = false;
+                    document.getElementById('drawBtn').disabled = false;
+                    document.getElementById('drawBtn').textContent = '再抽一次';
+                    
+                    console.log('抽取完成，currentDrawStudent:', window.currentDrawStudent);
+                }
+            }, 60);
+
+        } catch (err) {
+            showMsg('❌ 抽取失败: ' + err.message, 'error');
+            isDrawing = false;
+            document.getElementById('drawBtn').disabled = false;
+            document.getElementById('drawBtn').textContent = '开始抽取';
+        }
+    }
+
+    function addToHistory(student) {
+        var history = document.getElementById('drawHistory');
+        var now = new Date();
+        var timeStr = now.getHours().toString().padStart(2, '0') + ':' + 
+                      now.getMinutes().toString().padStart(2, '0') + ':' + 
+                      now.getSeconds().toString().padStart(2, '0');
+        
+        var html = '<div style="color:#7aa9e6;font-size:14px;padding:8px 0;border-bottom:1px solid #1e3a5f;">';
+        html += timeStr + ' - ' + student.student_no + ' ' + student.name + ' (权重:' + (student.current_weight || '1.0') + ')';
+        html += '</div>';
+        
+        if (history.innerHTML.indexOf('暂无抽取记录') !== -1) {
+            history.innerHTML = html;
+        } else {
+            history.innerHTML = html + history.innerHTML;
+        }
+    }
+
+    function markStatus(status) {
+        console.log('markStatus called, status:', status, 'currentDrawStudent:', window.currentDrawStudent);
+        
+        if (!window.currentDrawStudent) {
+            showMsg('请先抽取学生', 'error');
+            return;
+        }
+
+        var key = currentClassId + '_' + window.currentDrawStudent.id;
+        drawStatusMap[key] = status;
+
+        var history = document.getElementById('drawHistory');
+        var timeStr = new Date().toLocaleTimeString();
+        var statusColor = status === '已答' ? '#34d399' : (status === '缺勤' ? '#f87171' : '#fbbf24');
+        var html = '<div style="color:' + statusColor + ';font-size:14px;padding:8px 0;border-bottom:1px solid #1e3a5f;">';
+        html += timeStr + ' - ' + window.currentDrawStudent.student_no + ' ' + window.currentDrawStudent.name + ' (' + status + ')';
+        html += '</div>';
+        
+        if (history.innerHTML.indexOf('暂无抽取记录') !== -1) {
+            history.innerHTML = html;
+        } else {
+            history.innerHTML = html + history.innerHTML;
+        }
+        
+        showMsg('已标记为"' + status + '"', 'success');
+    }
+
+    async function loadFeedbackClassOptions() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('id, class_name');
+            if (error) throw error;
+
+            var select = document.getElementById('feedbackClassSelect');
+            select.innerHTML = '<option value="">选择班级</option>';
+            for (var i = 0; i < data.length; i++) {
+                select.innerHTML += '<option value="' + data[i].id + '">' + data[i].class_name + '</option>';
+            }
+
+        } catch (err) {
+            showMsg('加载班级失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadFeedbackStudents() {
+        var classId = document.getElementById('feedbackClassSelect').value;
+        if (classId) currentClassId = classId;
+    }
+
+    async function submitFeedback(isUnderstand) {
+        var classId = document.getElementById('feedbackClassSelect').value;
+        if (!classId) {
+            showMsg('请选择课程', 'error');
+            return;
+        }
+
+        var round = parseInt(document.getElementById('currentRound').textContent) || 1;
+
+        try {
+            var { data: students, error: studentError } = await supabaseClient.from('students').select('id').eq('class_id', classId).limit(1);
+            if (studentError) throw studentError;
+
+            var studentId = students && students.length > 0 ? students[0].id : null;
+            if (!studentId) {
+                showMsg('该课程暂无学生数据', 'error');
+                return;
+            }
+
+            var { error } = await supabaseClient.from('student_feedback').insert({
+                class_id: classId,
+                student_id: studentId,
+                round: round,
+                is_understand: isUnderstand
+            });
+            if (error) throw error;
+
+            showMsg(isUnderstand ? '✅ 已提交"听懂了"反馈' : '✅ 已提交"没听懂"反馈', 'success');
+
+        } catch (err) {
+            showMsg('提交失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadRecordClassOptions() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('id, class_name');
+            if (error) throw error;
+
+            var select = document.getElementById('recordClassSelect');
+            select.innerHTML = '<option value="">选择班级</option>';
+            for (var i = 0; i < data.length; i++) {
+                select.innerHTML += '<option value="' + data[i].id + '">' + data[i].class_name + '</option>';
+            }
+
+        } catch (err) {
+            showMsg('加载班级失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadRecords() {
+        var classId = document.getElementById('recordClassSelect').value;
+        var date = document.getElementById('recordDate').value;
+        var status = document.getElementById('recordStatus').value;
+
+        if (!classId) {
+            document.getElementById('recordTableBody').innerHTML = '<tr class="empty-row"><td colspan="7">请选择班级</td></tr>';
+            return;
+        }
+
+        try {
+            var query = supabaseClient.from('draw_record').select('*, students(name, student_no)').eq('class_id', classId);
+            if (date) query = query.gte('create_at', date + 'T00:00:00').lt('create_at', date + 'T23:59:59');
+
+            var { data, error } = await query.order('create_at', { ascending: false });
+            if (error) throw error;
+
+            var tbody = document.getElementById('recordTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr class="empty-row"><td colspan="7">暂无记录</td></tr>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < data.length; i++) {
+                var r = data[i];
+                var name = (r.students && r.students.name) || '未知';
+                var no = (r.students && r.students.student_no) || '-';
+                var key = classId + '_' + r.student_id;
+                var status = drawStatusMap[key] || '-';
+                var statusColor = '';
+                if (status === '已答') statusColor = 'style="color:#38a169;font-weight:bold;"';
+                else if (status === '缺勤') statusColor = 'style="color:#e53e3e;font-weight:bold;"';
+                else if (status === '迟到') statusColor = 'style="color:#f59e0b;font-weight:bold;"';
+                html += '<tr><td>' + (r.round || '-') + '</td><td>' + no + '</td><td>' + name + '</td><td ' + statusColor + '>' + status + '</td><td>-</td><td>-</td><td>' + (r.create_at ? new Date(r.create_at).toLocaleString() : '-') + '</td></tr>';
+            }
+            tbody.innerHTML = html;
+
+        } catch (err) {
+            showMsg('加载失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadStatsClassOptions() {
+        try {
+            var { data, error } = await supabaseClient.from('classes').select('id, class_name');
+            if (error) throw error;
+
+            var select = document.getElementById('statsClassSelect');
+            select.innerHTML = '<option value="">选择班级/年级</option>';
+            select.innerHTML += '<option value="_overall">📊 年级总体统计</option>';
+            for (var i = 0; i < data.length; i++) {
+                select.innerHTML += '<option value="' + data[i].id + '">' + data[i].class_name + '</option>';
+            }
+
+        } catch (err) {
+            showMsg('加载班级失败: ' + err.message, 'error');
+        }
+    }
+
+    async function loadStats() {
+        var classId = document.getElementById('statsClassSelect').value;
+        if (!classId) return;
+
+        try {
+            var isOverall = classId === '_overall';
+            var records, students, classes;
+
+            if (isOverall) {
+                var { data: recData, error: recError } = await supabaseClient.from('draw_record').select('*');
+                if (recError) throw recError;
+                records = recData;
+
+                var { data: stuData, error: stuError } = await supabaseClient.from('students').select('current_weight');
+                if (stuError) throw stuError;
+                students = stuData;
+
+                var { data: clsData, error: clsError } = await supabaseClient.from('classes').select('id, class_name');
+                if (clsError) throw clsError;
+                classes = clsData;
+            } else {
+                var { data: recData, error: recError } = await supabaseClient.from('draw_record').select('*').eq('class_id', classId);
+                if (recError) throw recError;
+                records = recData;
+
+                var { data: stuData, error: stuError } = await supabaseClient.from('students').select('current_weight').eq('class_id', classId);
+                if (stuError) throw stuError;
+                students = stuData;
+            }
+
+            var total = records.length;
+            var studentCount = students.length;
+            var avgWeight = students.length > 0 ? (students.reduce(function(sum, s) { return sum + (s.current_weight || 0); }, 0) / students.length).toFixed(2) : 0;
+
+            var studentRecords = {};
+            for (var i = 0; i < records.length; i++) {
+                studentRecords[records[i].student_id] = true;
+            }
+            var participatedCount = Object.keys(studentRecords).length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statAnswered').textContent = participatedCount;
+            document.getElementById('statAbsent').textContent = studentCount - participatedCount;
+            document.getElementById('statAvgWeight').textContent = avgWeight;
+
+            renderPieChart(participatedCount, studentCount - participatedCount, 0);
+            renderBarChart(records, classes, classId);
+            renderLineChart(records);
+
+        } catch (err) {
+            showMsg('加载统计失败: ' + err.message, 'error');
+        }
+    }
+
+    function renderPieChart(answered, absent, late) {
+        var ctx = document.getElementById('statusPieChart').getContext('2d');
+        if (charts.statusPie) charts.statusPie.destroy();
+        
+        charts.statusPie = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['已答', '缺勤', '迟到', '未标记'],
+                datasets: [{
+                    data: [answered, absent, late, Math.max(0, 100 - answered - absent - late)],
+                    backgroundColor: ['#38a169', '#e53e3e', '#f59e0b', '#a0aec0'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { padding: 20, font: { size: 12 } }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderBarChart(records, classes, classId) {
+        var ctx = document.getElementById('participationBarChart').getContext('2d');
+        if (charts.participationBar) charts.participationBar.destroy();
+
+        if (classId === '_overall' && classes) {
+            var classLabels = classes.map(function(c) { return c.class_name; });
+            var classAnswered = classes.map(function(c) {
+                return records.filter(function(r) { return r.class_id === c.id; }).length;
+            });
+            var classAbsent = classes.map(function(c) {
+                return 0;
+            });
+
+            charts.participationBar = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: classLabels,
+                    datasets: [
+                        {
+                            label: '已答',
+                            data: classAnswered,
+                            backgroundColor: '#38a169',
+                            borderRadius: 6
+                        },
+                        {
+                            label: '缺勤',
+                            data: classAbsent,
+                            backgroundColor: '#e53e3e',
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { x: { ticks: { maxRotation: 45, minRotation: 0 } } }
+                }
+            });
+        } else {
+            var studentCounts = {};
+            for (var i = 0; i < records.length; i++) {
+                var sid = records[i].student_id;
+                studentCounts[sid] = (studentCounts[sid] || 0) + 1;
+            }
+            var topStudents = Object.values(studentCounts).sort(function(a, b) { return b - a; }).slice(0, 5);
+            var labels = ['第1名', '第2名', '第3名', '第4名', '第5名'];
+
+            charts.participationBar = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '被抽取次数',
+                        data: topStudents,
+                        backgroundColor: '#2b7be4',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    }
+
+    function renderLineChart(records) {
+        var ctx = document.getElementById('trendLineChart').getContext('2d');
+        if (charts.trendLine) charts.trendLine.destroy();
+
+        var dateCounts = {};
+        for (var i = 0; i < records.length; i++) {
+            var date = records[i].create_at;
+            if (date) {
+                var dateStr = new Date(date).toLocaleDateString();
+                dateCounts[dateStr] = (dateCounts[dateStr] || 0) + 1;
+            }
+        }
+
+        var dates = Object.keys(dateCounts).sort();
+        var counts = dates.map(function(d) { return dateCounts[d]; });
+
+        if (dates.length === 0) {
+            dates = ['暂无数据'];
+            counts = [0];
+        }
+
+        charts.trendLine = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [{
+                    label: '抽取次数',
+                    data: counts,
+                    borderColor: '#2b7be4',
+                    backgroundColor: 'rgba(43, 123, 228, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#2b7be4'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: {
+                    x: { ticks: { maxRotation: 45, minRotation: 0 } },
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    async function exportStats() {
+        var classId = document.getElementById('statsClassSelect').value;
+        if (!classId) {
+            showMsg('请选择班级', 'error');
+            return;
+        }
+
+        var data = [
+            ['学号', '姓名', '权重', 'OJ分数', 'GitHub贡献']
+        ];
+
+        try {
+            var query = supabaseClient.from('students').select('*');
+            if (classId !== '_overall') {
+                query = query.eq('class_id', classId);
+            }
+
+            var { data: students, error } = await query;
+            if (error) throw error;
+
+            if (students) {
+                for (var i = 0; i < students.length; i++) {
+                    var s = students[i];
+                    data.push([s.student_no, s.name, s.current_weight, s.oj_score, s.github_contrib]);
+                }
+                var ws = XLSX.utils.aoa_to_sheet(data);
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, '学生统计');
+                XLSX.writeFile(wb, '学生统计数据.xlsx');
+                showMsg('导出成功', 'success');
+            }
+        } catch (err) {
+            showMsg('导出失败: ' + err.message, 'error');
+        }
+    }
+
+    initApp();
+</script>
+</body>
+</html>
