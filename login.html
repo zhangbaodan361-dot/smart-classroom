@@ -178,7 +178,8 @@
     <button class="btn-login" id="loginBtn" onclick="handleLogin()">登 录</button>
 
     <div class="demo-accounts">
-        <div><strong>👨‍🏫 教师</strong>: teacher / 123456</div>
+        <div><strong>👨‍🏫 张丹</strong>: zhangdan / 123456</div>
+        <div><strong>👨‍🏫 李梦</strong>: limeng / 123456</div>
         <div><strong>🔧 管理员</strong>: admin / 123456</div>
         <div><strong>👨‍🎓 学生</strong>: 任意用户名 / 任意密码</div>
     </div>
@@ -225,17 +226,21 @@
 
         try {
             var validAccounts = {
-                'teacher': { password: '123456', role: 'teacher' },
-                'admin': { password: '123456', role: 'admin' }
+                'teacher': { password: '123456', role: 'teacher', name: '教师', id: '00000000-0000-0000-0000-000000000001' },
+                'zhangdan': { password: '123456', role: 'teacher', name: '张丹', id: '00000000-0000-0000-0000-000000000002' },
+                'limeng': { password: '123456', role: 'teacher', name: '李梦', id: '00000000-0000-0000-0000-000000000003' },
+                'admin': { password: '123456', role: 'admin', name: '管理员', id: '00000000-0000-0000-0000-000000000004' }
             };
 
             var userRole = currentRole;
-            var userId = 'user_' + username + '_' + Date.now();
+            var userId = '00000000-0000-0000-0000-000000000000';
 
+            var userName = username;
             if (validAccounts[username]) {
                 if (password === validAccounts[username].password) {
                     userRole = validAccounts[username].role;
-                    userId = 'user_' + username;
+                    userId = validAccounts[username].id;
+                    userName = validAccounts[username].name || username;
                 } else {
                     showMsg('❌ 密码错误', 'error');
                     loginBtn.disabled = false;
@@ -246,13 +251,15 @@
 
             localStorage.setItem('userRole', userRole);
             localStorage.setItem('userId', userId);
-            localStorage.setItem('userName', username);
+            localStorage.setItem('userName', userName);
+            localStorage.setItem('studentNo', username);
 
             if (supabaseClient) {
                 try {
                     await supabaseClient.from('profiles').upsert({
                         id: userId,
                         username: username,
+                        name: userName,
                         role: userRole
                     });
                 } catch (e) {}
